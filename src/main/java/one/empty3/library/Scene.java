@@ -202,38 +202,27 @@ public class Scene extends Representable implements Serializable {
     }
 
     public int lumiereTotaleCouleur(int c, Point3D p, Point3D n) {
-        if (n == null || Point3D.INFINI.equals(p) || lumieres.getData1d().isEmpty()) {
+        List<Lumiere> lums = lumieres.getData1d();
+        if (n == null || Point3D.INFINI.equals(p) || lums.isEmpty()) {
             return c;
         }
 
-        double[] t = new double[]{0., 0., 0., 0.};
-
-        int cpt = 0;
-
-        for (Lumiere l : lumieres.getData1d()) {
-
-
-            int cP = l.getCouleur(c, p, n);
-
-
-            double[] tadd = Lumiere.getDoubles(cP);
-            for (int j = 0; j < 3; j++)
-                t[j] += tadd[j];
-
-            cpt++;
+        int cpt = lums.size();
+        if (cpt == 1) {
+            return lums.get(0).getCouleur(c, p, n) | 0xFF000000;
         }
 
-
-        if(cpt==0)
-            return c;
-
-        for (int j = 0; j < 3; j++) {
-            t[j] /= cpt;
+        int rSum = 0;
+        int gSum = 0;
+        int bSum = 0;
+        for (int i = 0; i < cpt; i++) {
+            int cP = lums.get(i).getCouleur(c, p, n);
+            rSum += (cP >> 16) & 0xFF;
+            gSum += (cP >> 8) & 0xFF;
+            bSum += cP & 0xFF;
         }
 
-
-
-        return Lumiere.getInt(t);
+        return 0xFF000000 | ((rSum / cpt) << 16) | ((gSum / cpt) << 8) | (bSum / cpt);
     }
 
     public boolean remove(Representable rem) {

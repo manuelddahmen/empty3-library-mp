@@ -239,6 +239,14 @@ public class Point3D extends Representable {
     }
 
 
+    public static Point3D of(double x, double y, double z) {
+        Point3D p = new Point3D();
+        p.x = x;
+        p.y = y;
+        p.z = z;
+        return p;
+    }
+
     /**
      * Calculates the Euclidean distance between two 3D points.
      *
@@ -247,12 +255,12 @@ public class Point3D extends Representable {
      * @return The Euclidean distance between p1 and p2.
      */
     public static Double distance(Point3D p1, Point3D p2) {
-        if(p1==null || p2==null)
+        if (p1 == null || p2 == null)
             return Double.NaN;
-        double d = 0.0;
-        for (int i = 0; i < 3; i++)
-            d += (p1.get(i) - p2.get(i)) * (p1.get(i) - p2.get(i));
-        return Math.sqrt(d);
+        double dx = p1.x - p2.x;
+        double dy = p1.y - p2.y;
+        double dz = p1.z - p2.z;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 
     /**
@@ -262,10 +270,10 @@ public class Point3D extends Representable {
      * @return The Euclidean distance between p1 and p2.
      */
     public Double distance(one.empty3.library.Point3D p1) {
-        double d = 0.0;
-        for (int i = 0; i < 3; i++)
-            d += (p1.get(i) - get(i)) * (p1.get(i) - get(i));
-        return Math.sqrt(d);
+        double dx = p1.x - this.x;
+        double dy = p1.y - this.y;
+        double dz = p1.z - this.z;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 
     /**
@@ -338,7 +346,7 @@ public class Point3D extends Representable {
      * @return A Point3D object representing a point on the circle with coordinates (cos(v), sin(v), 0.0).
      */
     public static Point3D circle(double v) {
-        return new Point3D(Math.cos(v), Math.sin(v), 0.0);
+        return of(Math.cos(v), Math.sin(v), 0.0);
     }
 
     /**
@@ -349,12 +357,12 @@ public class Point3D extends Representable {
      * @return A Point3D object representing a point on the sphere with coordinates (cos(v) * sin(v1), sin(v) * sin(v1), cos(v1)).
      */
     public static one.empty3.library.Point3D sphere(double v, double v1) {
-        return new one.empty3.library.Point3D(Math.cos(v) * Math.sin(v1), Math.sin(v) * Math.sin(v1), Math.cos(v1));
+        return of(Math.cos(v) * Math.sin(v1), Math.sin(v) * Math.sin(v1), Math.cos(v1));
     }
 
     @Override
     public Object clone() {
-        return new Point3D(x, y, z);
+        return of(x, y, z);
     }
 
     /**
@@ -465,12 +473,7 @@ public class Point3D extends Representable {
      * @return a new Point3D representing the vector sum of this point and the given point
      */
     public Point3D plus(one.empty3.library.Point3D p) {
-        Point3D p1 = new Point3D();
-        for (int i = 0; i < 3; i++) {
-            p1.set(i, get(i) + p.get(i));
-        }
-
-        return p1;
+        return of(this.x + p.x, this.y + p.y, this.z + p.z);
     }
 
     /**
@@ -481,11 +484,7 @@ public class Point3D extends Representable {
      * @return A new Point3D object representing the difference between the current point and the provided point.
      */
     public Point3D moins(Point3D p) {
-        Point3D p1 = new Point3D();
-        for (int i = 0; i < 3; i++)
-            p1.set(i, get(i) - p.get(i));
-
-        return p1;
+        return of(this.x - p.x, this.y - p.y, this.z - p.z);
     }
 
 
@@ -498,11 +497,7 @@ public class Point3D extends Representable {
      * @return A new Point3D object with the multiplied coordinates.
      */
     public Point3D mult(Point3D p) {
-        Point3D p1 = new Point3D();
-        for (int i = 0; i < 3; i++)
-            p1.set(i, get(i) * p.get(i));
-
-        return p1;
+        return of(this.x * p.x, this.y * p.y, this.z * p.z);
     }
 
     /**
@@ -524,11 +519,7 @@ public class Point3D extends Representable {
      */
 
     public Point3D div(Point3D p) {
-        Point3D p1 = new Point3D();
-        for (int i = 0; i < 3; i++)
-            p1.set(i, get(i) / p.get(i));
-
-        return p1;
+        return of(this.x / p.x, this.y / p.y, this.z / p.z);
     }
 
 
@@ -543,12 +534,7 @@ public class Point3D extends Representable {
      * @return a new Point3D object with the multiplied coordinates
      */
     public Point3D mult(double d) {
-
-        Point3D p1 = new Point3D();
-        for (int i = 0; i < 3; i++)
-            p1.set(i, get(i) * d);
-
-        return p1;
+        return of(this.x * d, this.y * d, this.z * d);
     }
 
     /**
@@ -557,10 +543,7 @@ public class Point3D extends Representable {
      * @return the norm of the vector as a Double value
      */
     public Double norme() {
-        double n = 0.0;
-        for (int i = 0; i < 3; i++)
-            n += get(i) * get(i);
-        return Math.sqrt(n);
+        return Math.sqrt(this.x * this.x + this.y * this.y + this.z * this.z);
     }
 
 
@@ -570,9 +553,11 @@ public class Point3D extends Representable {
      * @return The normalized Point3D object.
      */
     public Point3D norme1() {
-        if (norme() == 0.0)
+        double n = Math.sqrt(this.x * this.x + this.y * this.y + this.z * this.z);
+        if (n == 0.0)
             return O0;
-        return mult(1d / norme());
+        double inv = 1.0 / n;
+        return of(this.x * inv, this.y * inv, this.z * inv);
     }
 
     /**
@@ -582,10 +567,8 @@ public class Point3D extends Representable {
      * @return a new Point3D object with each coordinate incremented by the given value
      */
     public one.empty3.library.Point3D plus(Double d) {
-        one.empty3.library.Point3D p = new Point3D();
-        for (int i = 0; i < 3; i++)
-            p.set(i, get(i) + d);
-        return p;
+        double dv = d;
+        return of(this.x + dv, this.y + dv, this.z + dv);
     }
 
     /**
@@ -596,13 +579,9 @@ public class Point3D extends Representable {
      * @throws NullPointerException if p2 is null
      */
     public Double prodScalaire(one.empty3.library.Point3D p2) {
-        double s = 0.0;
-        if (p2 != null) {
-            for (int i = 0; i < 3; i++)
-                s += get(i) * p2.get(i);
-        } else
+        if (p2 == null)
             throw new NullPointerException("Exception prodScalre p2==null");
-        return s;
+        return this.x * p2.x + this.y * p2.y + this.z * p2.z;
     }
 
     /**
@@ -630,9 +609,9 @@ public class Point3D extends Representable {
      * @return The result of the cross product as a new Point3D object.
      */
     public Point3D prodVect0(one.empty3.library.Point3D p1) {
-        return new one.empty3.library.Point3D(p1.getY() * getZ() + -p1.getZ() * getY(), p1.getZ()
-                * getX() - p1.getX() * getZ(), p1.getX() * getY() - p1.getY()
-                * getX());
+        return of(p1.y * this.z - p1.z * this.y,
+                p1.z * this.x - p1.x * this.z,
+                p1.x * this.y - p1.y * this.x);
     }
 
     /**
@@ -643,11 +622,9 @@ public class Point3D extends Representable {
      * Corrigé d'après: <a href="https://www.nagwa.com/fr/explainers/616184792816/">...</a>
      */
     public Point3D prodVect1(one.empty3.library.Point3D p2) {
-        Point3D p1 = this;
-
-        return new one.empty3.library.Point3D(p1.getY() * p2.getZ() - p1.getZ() * p2.getY(),
-                p1.getZ() * p2.getX() - p1.getX() * p2.getZ(),
-                p1.getX() * p2.getY() - p1.getY() * p2.getX());
+        return of(this.y * p2.z - this.z * p2.y,
+                this.z * p2.x - this.x * p2.z,
+                this.x * p2.y - this.y * p2.x);
     }
 
     /**

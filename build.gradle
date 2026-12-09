@@ -37,7 +37,7 @@ plugins {
     id("org.sonatype.gradle.plugins.scan") version( "3.1.3")
 }
 def JAVA_VERSION = 25
-def versionName = "2026.11.14"
+def versionName = "2026.12.09"
 def moduleName = 'empty3_library_mp'
 
 kotlin {
@@ -445,10 +445,14 @@ dependencies {
     // Netty constraints to force version
     constraints {
         implementation("io.netty:netty-parent:4.1.138.Final")
-        implementation('io.netty:netty-codec-http:4.2.17.Final')
-        implementation('com.fasterxml.jackson.core:jackson-core:2.21.4')
+        implementation('io.netty:netty-codec-http:4.2.20.Final')
+        implementation('com.fasterxml.jackson.core:jackson-core:2.22.3')
         implementation('io.grpc:grpc-netty-shaded:1.75.0')
         implementation('com.google.protobuf:protobuf-java:4.28.2')
+        implementation('commons-codec:commons-codec:1.23.0')
+        implementation('io.opentelemetry:opentelemetry-api:1.67.0')
+        implementation('com.google.guava:guava:33.3.1-jre:33.8.0-android')
+        implementation('io.opentelemetry:opentelemetry-api:1.67.0')
     }
 
     // https://mvnrepository.com/artifact/org.slf4j/log4j-over-slf4j
@@ -465,7 +469,7 @@ dependencies {
     //implementation 'com.google.cloud.functions:functions-framework-api:1.1.0' // Vous pouvez vérifier la dernière version
 
     // JOGL libraries
-    def jogl = '2.3.2'
+    def jogl = '2.6.0'
     implementation "org.jogamp.jogl:jogl-all:$jogl"
     implementation "org.jogamp.gluegen:gluegen-rt-main:$jogl"
     implementation "org.jogamp.jogl:jogl-all-main:$jogl"

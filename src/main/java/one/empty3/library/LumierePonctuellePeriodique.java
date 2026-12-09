@@ -53,11 +53,36 @@ public final class LumierePonctuellePeriodique extends Lumiere {
 
     @Override
     public int getCouleur(int base, Point3D p, Point3D n) {
-        double x = (n.norme1().prodScalaire(position.moins(p).norme1()) + 1) / 2;
-        double r = x;
-        Color couleurObjet = new Color(base);
-        return new Color(Lumiere.getIntFromFloats((float) ((couleurObjet.getRed() / 256.0) * r + (couleurLumiere.getRed() / 256.0) * (1 - r)), (float) ((couleurObjet.getGreen() / 256.0) * r + (couleurLumiere.getGreen() / 256.0) * (1 - r)), (float) ((couleurObjet.getBlue()
-                / 256.0) * r + (couleurLumiere.getBlue() / 256.0) * (1 - r)))).getRGB();
+        if (p == null || n == null || position == null) {
+            return base;
+        }
+        double nx = n.getX();
+        double ny = n.getY();
+        double nz = n.getZ();
+        double dx = position.getX() - p.getX();
+        double dy = position.getY() - p.getY();
+        double dz = position.getZ() - p.getZ();
+        double nNorm = Math.sqrt(nx * nx + ny * ny + nz * nz);
+        double dNorm = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        double dot = (nNorm > 0.0 && dNorm > 0.0)
+                ? (nx * dx + ny * dy + nz * dz) / (nNorm * dNorm)
+                : 0.0;
+        double r = (dot + 1.0) * 0.5;
+        double invR = 1.0 - r;
+
+        double cR = ((base >> 16) & 0xFF) / 256.0;
+        double cG = ((base >> 8) & 0xFF) / 256.0;
+        double cB = (base & 0xFF) / 256.0;
+
+        double lR = couleurLumiere.getRed() / 256.0;
+        double lG = couleurLumiere.getGreen() / 256.0;
+        double lB = couleurLumiere.getBlue() / 256.0;
+
+        return Lumiere.getIntFromFloats(
+                (float) (cR * r + lR * invR),
+                (float) (cG * r + lG * invR),
+                (float) (cB * r + lB * invR)
+        );
     }
 
     public void r0(int r0) {

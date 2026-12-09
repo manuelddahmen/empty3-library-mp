@@ -61,13 +61,13 @@ public class AlgebraicTreeDerivativeTest {
 
         // Unknown / other variable partial derivative
         AlgebraicTree treeY = new AlgebraicTree("y");
-        AlgebraicTree diffYwithRespectToX = treeY.derivative("x");
-        assertNotNull(diffYwithRespectToX);
-        assertEquals(0.0, diffYwithRespectToX.eval().getElem(), EPSILON);
+        AlgebraicTree diffYWithRespectToX = treeY.derivative("x");
+        assertNotNull(diffYWithRespectToX);
+        assertEquals(0.0, diffYWithRespectToX.eval().getElem(), EPSILON);
 
-        AlgebraicTree diffYwithRespectToY = treeY.derivative("y");
-        assertNotNull(diffYwithRespectToY);
-        assertEquals(1.0, diffYwithRespectToY.eval().getElem(), EPSILON);
+        AlgebraicTree diffYWithRespectToY = treeY.derivative("y");
+        assertNotNull(diffYWithRespectToY);
+        assertEquals(1.0, diffYWithRespectToY.eval().getElem(), EPSILON);
     }
 
     @Test

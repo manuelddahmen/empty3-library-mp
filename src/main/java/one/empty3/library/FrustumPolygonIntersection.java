@@ -84,9 +84,9 @@ public class FrustumPolygonIntersection {
         }
 
         public double evaluate(Point3D p) {
-            return a * p.get(0)
-                    + b * p.get(1)
-                    + c * p.get(2)
+            return a * p.getX()
+                    + b * p.getY()
+                    + c * p.getZ()
                     + d;
         }
 
@@ -154,13 +154,21 @@ public class FrustumPolygonIntersection {
 
         boolean completelyInside = true;
 
+        outer:
         for (TexturedPoint point : polygon) {
             for (Plane plane : planes) {
                 if (!plane.inside(point.p)) {
                     completelyInside = false;
-                    break;
+                    break outer;
                 }
             }
+        }
+
+        if (completelyInside) {
+            return new Result(
+                    new ArrayList<>(polygon),
+                    IntersectionType.FULL
+            );
         }
 
         List<TexturedPoint> result = new ArrayList<>(polygon);
@@ -176,11 +184,7 @@ public class FrustumPolygonIntersection {
             }
         }
 
-        IntersectionType type = completelyInside
-                ? IntersectionType.FULL
-                : IntersectionType.PARTIAL;
-
-        return new Result(result, type);
+        return new Result(result, IntersectionType.PARTIAL);
     }
 
     /**
@@ -196,7 +200,7 @@ public class FrustumPolygonIntersection {
             return Collections.emptyList();
         }
 
-        List<TexturedPoint> output = new ArrayList<>();
+        List<TexturedPoint> output = new ArrayList<>(polygon.size() + 1);
 
         for (int i = 0; i < polygon.size(); i++) {
 
@@ -325,9 +329,9 @@ public class FrustumPolygonIntersection {
             Point3D a,
             Point3D b
     ) {
-        return Math.abs(a.get(0) - b.get(0)) < EPSILON
-                && Math.abs(a.get(1) - b.get(1)) < EPSILON
-                && Math.abs(a.get(2) - b.get(2)) < EPSILON;
+        return Math.abs(a.getX() - b.getX()) < EPSILON
+                && Math.abs(a.getY() - b.getY()) < EPSILON
+                && Math.abs(a.getZ() - b.getZ()) < EPSILON;
     }
 
     /**

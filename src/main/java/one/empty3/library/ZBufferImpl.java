@@ -54,7 +54,8 @@ public class ZBufferImpl extends Representable implements ZBuffer {
     protected Polygon nearFrustum;
     protected Polygon farFrustum;
 
-    private static double NEAR = 0.0;
+    private double near = 0.0;
+    private double infinite = INFINITY_DEEP;
     private static final double MAX_SUBDIVISIONS = 10000;
     HashMap<Representable, Vec> finalRmatrix = new HashMap<>();
     public static boolean NEW_VERSION_ALPHA = false;
@@ -238,8 +239,6 @@ public class ZBufferImpl extends Representable implements ZBuffer {
 
     static {
         Logger.getAnonymousLogger().log(Level.INFO, "ZBufferImpl");
-        Logger.getGlobal().setFilter(record -> false);
-
     }
 
     public ZBufferImpl() {
@@ -279,7 +278,11 @@ public class ZBufferImpl extends Representable implements ZBuffer {
         dimx = la;
         dimy = ha;
         Logger.getAnonymousLogger().log(Level.INFO, "width,height(" + la + ", " + ha + ")");
-        this.ime = new ImageMap(la, ha).getIme();
+        if (this.ime == null || this.ime.la != la || this.ime.ha != ha) {
+            this.ime = new ImageMap(la, ha).getIme();
+        } else {
+            idImg++;
+        }
         setDefaultIncrementOptimizer();
     }
 
@@ -378,42 +381,35 @@ public class ZBufferImpl extends Representable implements ZBuffer {
             testDeep(p);
         } else if (r instanceof ThickSurface n) {
             setCurrentRepresentable(r);
+            double incrU = n.getIncrU();
+            double incrV = n.getIncrV();
+            double startU = n.getStartU();
+            double endU = n.getEndU();
+            double startV = n.getStartV();
+            double endV = n.getEndV();
+            ITexture surfTex = n.texture();
 
-            for (double u = n.getStartU(); u <= n.getEndU(); u += n.getIncrU()) {
-                // Logger.getAnonymousLogger().log(Level.INFO, "(u,v) = ("+u+","+")");
-                for (double v = n.getStartU(); v <= n.getEndV(); v += n.getIncrV()) {
+            for (double u = startU; u <= endU; u += incrU) {
+                for (double v = startV; v <= endV; v += incrV) {
                     Point3D p1, p2, p3, p4;
 
                     p1 = n.calculerPoint3D(u, v);
-                    p2 = n.calculerPoint3D(u + n.getIncrU(), v);
-                    p3 = n.calculerPoint3D(u + n.getIncrU(), v + n.getIncrV());
-                    p4 = n.calculerPoint3D(u, v + n.getIncrV());
+                    p2 = n.calculerPoint3D(u + incrU, v);
+                    p3 = n.calculerPoint3D(u + incrU, v + incrV);
+                    p4 = n.calculerPoint3D(u, v + incrV);
                     switch (displayType) {
                         case DISPLAY_ALL:
                         case SURFACE_DISPLAY_COL_QUADS:
                         case SURFACE_DISPLAY_TEXT_QUADS:
-                            tracerQuad(p1, p2, p3, p4, n.texture(), u, u + n.getIncrU(), v, v + n.getIncrV(), n);
+                            tracerQuad(p1, p2, p3, p4, surfTex, u, u + incrU, v, v + incrV, n);
                             break;
                         case SURFACE_DISPLAY_COL_TRI:
                         case SURFACE_DISPLAY_TEXT_TRI:
-                            tracerTriangle(
-                                    n.calculerPoint3D(u, v),
-                                    n.calculerPoint3D(u + n.getIncrU(), v),
-                                    n.calculerPoint3D(u + n.getIncrU(),
-                                            v + n.getIncrV()),
-                                    n.texture(),
-                                    u, v, u + n.getIncrU(), v + n.getEndV());
-                            tracerTriangle(
-                                    n.calculerPoint3D(u + n.getIncrU(),
-                                            v + n.getIncrV()),
-                                    n.calculerPoint3D(u, v + n.getIncrV()),
-                                    n.calculerPoint3D(u, v),
-                                    n.texture(),
-                                    u + n.getIncrU(), v + n.getEndV(),
-                                    u, v + n.getIncrV());
+                            tracerTriangle(p1, p2, p3, surfTex, u, v, u + incrU, v + endV);
+                            tracerTriangle(p3, p4, p1, surfTex, u + incrU, v + endV, u, v + incrV);
                             break;
                         case SURFACE_DISPLAY_LINES:
-                            tracerLines(p1, p2, p3, p4, n.texture(), u, v, u + n.getIncrU(), v + n.getIncrV(), n);
+                            tracerLines(p1, p2, p3, p4, surfTex, u, v, u + incrU, v + incrV, n);
                             break;
                         case SURFACE_DISPLAY_POINTS:
                             testDeep(p1);
@@ -425,6 +421,8 @@ public class ZBufferImpl extends Representable implements ZBuffer {
                 }
             }
         } else if (r instanceof TRI tri) {
+            toDrawR = r;
+            setCurrentRepresentable(r);
             if (displayType == SURFACE_DISPLAY_LINES) {
                 for (int i = 0; i < 3; i++)
                     line(rotate(tri.getSommet().getElem(i), r),
@@ -436,7 +434,6 @@ public class ZBufferImpl extends Representable implements ZBuffer {
                 tracerTriangle(rotate(tri.getSommet().getElem(0), r),
                         rotate(tri.getSommet().getElem(1), r),
                         rotate(tri.getSommet().getElem(2), r), tri.texture());
-                // System.out.print("Triangle");
             }
         } else if (r instanceof E3Model.FaceWithUv f) {
 
@@ -536,100 +533,162 @@ public class ZBufferImpl extends Representable implements ZBuffer {
                 n.setIncrU(Math.max(0.00001, 1 / v1));
                 n.setIncrV(Math.max(0.00001, 1 / v1));
             }
-            if (n.getIncrU() > 0 && n.getIncrV() > 0) {
-                for (double u = n.getStartU(); u + n.getIncrU() <= n.getEndU(); u += n.getIncrU()) {
-                    // Logger.getAnonymousLogger().log(Level.INFO, "(u,v) = ("+u+","+")");
-                    for (double v = n.getStartV(); v + n.getIncrV() <= n.getEndV(); v += n.getIncrV()) {
+            double incrU = n.getIncrU();
+            double incrV = n.getIncrV();
+            if (incrU > 0 && incrV > 0) {
+                double startU = n.getStartU();
+                double endU = n.getEndU();
+                double startV = n.getStartV();
+                double endV = n.getEndV();
+                int quadNotComputed = n.getQuad_not_computed();
+                boolean canCacheGrid = (quadNotComputed == 0);
+                HeightMapSurface hm = (n instanceof HeightMapSurface h) ? h : null;
+                Point2Point termU = n.getTerminalU().getElem();
+                Point2Point termV = n.getTerminalV().getElem();
+                ITexture surfTex = n.texture();
+                int estVSteps = Math.max(4, (int) ((endV - startV) / incrV) + 4);
+                List<Point3D> prevStrip = canCacheGrid ? new ArrayList<>(estVSteps) : null;
+                List<Point3D> currStrip = canCacheGrid ? new ArrayList<>(estVSteps) : null;
+                double prevU2 = Double.NaN;
+
+                for (double u = startU; u + incrU <= endU; u += incrU) {
+                    boolean isSecondPassU = canCacheGrid && (u == prevU2);
+                    if (canCacheGrid) {
+                        currStrip.clear();
+                    }
+                    Point3D prevP3 = null;
+                    Point3D prevP4 = null;
+                    double prevV2 = Double.NaN;
+                    int vIdx = 0;
+                    double rawU2 = u + incrU;
+                    boolean atTerminalU = rawU2 >= endU - incrU;
+
+                    for (double v = startV; v + incrV <= endV; v += incrV) {
                         Point3D p1, p2, p3, p4;
-                        double u2 = u + n.getIncrU(), v2 = v + n.getIncrV();
-                        if (u2 >= n.getEndU() - n.getIncrU()) {
-                            Point3D point3D = new Point3D(u2, v2, 0.0);
-                            point3D = n.getTerminalU().getElem().result(point3D);
-                            u2 = point3D.get(0);
-                            v2 = point3D.get(1);
-
+                        double u2 = rawU2;
+                        double v2 = v + incrV;
+                        boolean atTerminalV = v2 >= endV - incrV;
+                        if (atTerminalU) {
+                            Point3D point3D = Point3D.of(u2, v2, 0.0);
+                            point3D = termU.result(point3D);
+                            u2 = point3D.getX();
+                            v2 = point3D.getY();
                         }
-                        if (v2 >= n.getEndV() - n.getIncrV()) {
-                            Point3D point3D = new Point3D(u2, v2, 0.0);
-                            point3D = n.getTerminalV().getElem().result(point3D);
-                            u2 = point3D.get(0);
-                            v2 = point3D.get(1);
+                        if (atTerminalV) {
+                            Point3D point3D = Point3D.of(u2, v2, 0.0);
+                            point3D = termV.result(point3D);
+                            u2 = point3D.getX();
+                            v2 = point3D.getY();
                         }
 
-                        p1 = n.calculerPoint3D(u, v);
-                        if ((n.getQuad_not_computed() & ParametricSurface.QUAD_NOT_COMPUTE_U2) == 0) {
-                            p2 = n.calculerPoint3D(u2, v);
+                        if (canCacheGrid) {
+                            boolean reuseLeftCol = isSecondPassU && !atTerminalV && vIdx + 1 < prevStrip.size();
+                            boolean reuseBottomRow = (prevV2 == v) && !atTerminalU && !atTerminalV;
+
+                            if (reuseLeftCol) {
+                                p1 = prevStrip.get(vIdx);
+                                p4 = prevStrip.get(vIdx + 1);
+                            } else {
+                                p1 = (reuseBottomRow && prevP4 != null) ? prevP4 : evalParametricTransformed(n, hm, u, v);
+                                p4 = evalParametricTransformed(n, hm, u, v2);
+                            }
+
+                            p2 = (reuseBottomRow && prevP3 != null) ? prevP3 : evalParametricTransformed(n, hm, u2, v);
+                            p3 = evalParametricTransformed(n, hm, u2, v2);
+
+                            if (!atTerminalU && !atTerminalV) {
+                                if (currStrip.isEmpty()) {
+                                    currStrip.add(p2);
+                                }
+                                currStrip.add(p3);
+                                prevP3 = p3;
+                                prevP4 = p4;
+                                prevV2 = v2;
+                            } else {
+                                prevP3 = null;
+                                prevP4 = null;
+                                prevV2 = Double.NaN;
+                            }
+                            vIdx++;
                         } else {
-                            Point3D next = n.getNextV(u2, v);
-                            p2 = next != null ? next : n.calculerPoint3D(u2, v);
+                            p1 = n.calculerPoint3D(u, v);
+                            if ((quadNotComputed & ParametricSurface.QUAD_NOT_COMPUTE_U2) == 0) {
+                                p2 = n.calculerPoint3D(u2, v);
+                            } else {
+                                Point3D next = n.getNextV(u2, v);
+                                p2 = next != null ? next : n.calculerPoint3D(u2, v);
+                            }
+                            if ((quadNotComputed & ParametricSurface.QUAD_NOT_COMPUTE_U2) == 0
+                                    || (quadNotComputed & ParametricSurface.QUAD_NOT_COMPUTE_V2) == 0)
+                                p3 = n.calculerPoint3D(u2, v2);
+                            else {
+                                Point3D next = n.getNextUV(u2, v2);
+                                p3 = next != null ? next : n.calculerPoint3D(u2, v2);
+                            }
+                            if ((quadNotComputed & ParametricSurface.QUAD_NOT_COMPUTE_V2) == 0) {
+                                p4 = n.calculerPoint3D(u, v2);
+                            } else {
+                                Point3D next = n.getNextV(u, v2);
+                                p4 = next != null ? next : n.calculerPoint3D(u, v2);
+                            }
+                            if (hm != null) {
+                                Point3D n1 = n.calculerNormale3D(u, v);
+                                Point3D n2 = n.calculerNormale3D(u2, v);
+                                Point3D n3 = n.calculerNormale3D(u2, v2);
+                                Point3D n4 = n.calculerNormale3D(u, v2);
+                                p1 = p1.plus(n1.norme1().mult(hm.height(u, v)));
+                                p2 = p2.plus(n2.norme1().mult(hm.height(u2, v)));
+                                p3 = p3.plus(n3.norme1().mult(hm.height(u2, v2)));
+                                p4 = p4.plus(n4.norme1().mult(hm.height(u, v2)));
+                            }
+                            p1 = n.transformVec(p1);
+                            p2 = n.transformVec(p2);
+                            p3 = n.transformVec(p3);
+                            p4 = n.transformVec(p4);
                         }
-                        if ((n.getQuad_not_computed() & ParametricSurface.QUAD_NOT_COMPUTE_U2) == 0
-                                || (n.getQuad_not_computed() & ParametricSurface.QUAD_NOT_COMPUTE_V2) == 0)
-                            p3 = n.calculerPoint3D(u2, v2);
-                        else {
-                            Point3D next = n.getNextUV(u2, v2);
-                            p3 = next != null ? next : n.calculerPoint3D(u2, v2);
-                        }
-                        if ((n.getQuad_not_computed() & ParametricSurface.QUAD_NOT_COMPUTE_V2) == 0) {
-                            p4 = n.calculerPoint3D(u, v2);
-                        } else {
-                            Point3D next = n.getNextV(u, v2);
-                            p4 = next != null ? next : n.calculerPoint3D(u, v2);
-                        }
-                        if (n instanceof HeightMapSurface h) {
-                            Point3D n1, n2, n3, n4;
-                            n1 = n.calculerNormale3D(u, v);
-                            n2 = n.calculerNormale3D(u2, v);
-                            n3 = n.calculerNormale3D(u2, v2);
-                            n4 = n.calculerNormale3D(u, v2);
-                            p1 = p1.plus(n1.norme1().mult(h.height(u, v)));
-                            p2 = p2.plus(n2.norme1().mult(h.height(u2, v)));
-                            p3 = p3.plus(n3.norme1().mult(h.height(u2, v2)));
-                            p4 = p4.plus(n4.norme1().mult(h.height(u, v2)));
-                        }
-
-                        p1 = n.transformVec(p1);
-                        p2 = n.transformVec(p2);
-                        p3 = n.transformVec(p3);
-                        p4 = n.transformVec(p4);
 
                         if (displayType == SURFACE_DISPLAY_POINTS || displayType == SURFACE_DISPLAY_POINTS_DEEP) {
-                            testDeep(p1, n.texture().getColorAt(u, v));
+                            testDeep(p1, surfTex.getColorAt(u, v));
                             if (displayType == SURFACE_DISPLAY_POINTS_DEEP) {
                                 double v1p = maxDistance(camera().coordinatesPoint2D(p1, this),
                                         camera().coordinatesPoint2D(p2, this),
                                         camera().coordinatesPoint2D(p3, this), camera().coordinatesPoint2D(p4, this));
                                 if (v1p > 1 && v1p < la && v1p < ha) {
-                                    int i = 0;
-                                    int j = 0;
-                                    for (i = 0; i < v1p; i += 1)
-                                        for (j = 0; j < v1p; j += 1) {
-                                            double u2p = u2 / (1 + v1p) * i;
-                                            double v2p = v2 / (1 + v1p) * j;
+                                    for (int i = 0; i < v1p; i += 1)
+                                        for (int j = 0; j < v1p; j += 1) {
                                             testDeep(n.transformVec(n.calculerPoint3D(u2, v2)),
-                                                    n.texture().getColorAt(u2, v2));
+                                                    surfTex.getColorAt(u2, v2));
                                         }
                                 }
                             } else if (displayType == SURFACE_DISPLAY_POINTS_LARGE) {
                                 tracerQuad(
-                                        p1, p2, p3, p4, n.texture(), u, u2, v, v2, n);
+                                        p1, p2, p3, p4, surfTex, u, u2, v, v2, n);
                             }
                         } else if (displayType == SURFACE_DISPLAY_LINES) {
-                            tracerLines(p1, p2, p3, p4, n.texture(), u, v, u2, v2, n);
+                            tracerLines(p1, p2, p3, p4, surfTex, u, v, u2, v2, n);
                         } else if (displayType == SURFACE_DISPLAY_COL_TRI) {
-                            tracerTriangle(p1, p2, p3, n.texture(), u, v, u2, v2);
-                            tracerTriangle(p3, p4, p1, n.texture(), u2, v2, u, v);
+                            tracerTriangle(p1, p2, p3, surfTex, u, v, u2, v2);
+                            tracerTriangle(p3, p4, p1, surfTex, u2, v2, u, v);
 
                         } else if (displayType == DISPLAY_ALL || displayType == SURFACE_DISPLAY_TEXT_TRI ||
                                 displayType == SURFACE_DISPLAY_COL_QUADS) {
                             if (p1 != null && p2 != null && p3 != null && p4 != null) {
-                                tracerQuad(p1, p2, p3, p4, n.texture(), u, u2, v, v2, n);
+                                tracerQuad(p1, p2, p3, p4, surfTex, u, u2, v, v2, n);
                             }
                         } else {
                             if (p1 != null && p2 != null && p3 != null && p4 != null) {
-                                tracerQuad(p1, p2, p3, p4, n.texture(), u, u2, v, v2, n);
+                                tracerQuad(p1, p2, p3, p4, surfTex, u, u2, v, v2, n);
                             }
                         }
+                    }
+
+                    if (canCacheGrid && !atTerminalU) {
+                        List<Point3D> tmp = prevStrip;
+                        prevStrip = currStrip;
+                        currStrip = tmp;
+                        prevU2 = rawU2;
+                    } else if (canCacheGrid) {
+                        prevU2 = Double.NaN;
                     }
                 }
             }
@@ -741,6 +800,15 @@ public class ZBufferImpl extends Representable implements ZBuffer {
                 drawElementVolume(((RPv) r).getRepresentable(), (RPv) r);
             }
 
+    }
+
+    private Point3D evalParametricTransformed(ParametricSurface n, HeightMapSurface hm, double u, double v) {
+        Point3D pt = n.calculerPoint3D(u, v);
+        if (hm != null && pt != null) {
+            Point3D norm = n.calculerNormale3D(u, v);
+            pt = pt.plus(norm.norme1().mult(hm.height(u, v)));
+        }
+        return n.transformVec(pt);
     }
 
     private void drawPoly(Point3D p1, Point3D p2, Point3D p3, Point3D p4, ITexture texture) {
@@ -904,67 +972,92 @@ public class ZBufferImpl extends Representable implements ZBuffer {
     }
 
     public Image image3() {
-
         Image i2 = new Image(la, ha);
-        for (int i = 0; i < la; i++) {
-            for (int j = 0; j < ha; j++) {
-                int elementCouleur = 0;
-                if (ime.imeProf[i][j] == INFINITY.getZ() || ime.getElementID(i, j) != idImg()) {
-                    if (texture() != null) {
-                        elementCouleur = texture().getColorAt(1.0 * i / la, 1.0 * j / ha) | 0xFF000000;
+        ITexture bgTex = texture();
+        double infZ = INFINITY.getZ();
+        double invLa = 1.0 / (double) la;
+        double invHa = 1.0 / (double) ha;
+        double[] prof = ime.imeProf;
+        long[] ids = ime.imeId;
+        int[] colors = ime.color;
+        long curId = idImg();
+        for (int j = 0; j < ha; j++) {
+            int rowOffset = j * la;
+            double v = j * invHa;
+            for (int i = 0; i < la; i++) {
+                int idx = rowOffset + i;
+                int elementCouleur;
+                if (ids[idx] != curId || prof[idx] == infZ) {
+                    if (bgTex != null) {
+                        elementCouleur = bgTex.getColorAt(i * invLa, v) | 0xFF000000;
                     } else {
                         elementCouleur = 0x00000000;
                     }
                 } else {
-                    elementCouleur = ime.getElementCouleur(i, j) | 0xFF000000;
+                    elementCouleur = colors[idx] | 0xFF000000;
                 }
                 i2.setRgb(i, j, elementCouleur);
-
             }
         }
         this.bi = i2;
         return i2;
-
     }
 
     public Image image() {
         Image bi = new Image(la, ha, ime.color);
-        for (int aa = 0; aa < la; aa++) {
-            for (int bb = 0; bb < ha; bb++) {
-                if (ime.imeProf[aa][bb] == INFINITY.getZ() || ime.getElementID(aa, bb) != idImg()) {
-                    if (texture() != null) {
+        ITexture bgTex = texture();
+        double infZ = INFINITY.getZ();
+        double invLa = 1.0 / (double) la;
+        double invHa = 1.0 / (double) ha;
+        double[] prof = ime.imeProf;
+        long[] ids = ime.imeId;
+        int[] colors = ime.color;
+        long curId = idImg();
+        for (int bb = 0; bb < ha; bb++) {
+            int rowOffset = bb * la;
+            double v = bb * invHa;
+            for (int aa = 0; aa < la; aa++) {
+                int idx = rowOffset + aa;
+                if (ids[idx] != curId || prof[idx] == infZ) {
+                    if (bgTex != null) {
                         bi.setRgb(aa, bb,
-                                texture().getColorAt(1.0 * aa / (double) la, 1.0 * bb / (double) ha) | 0xFF000000);
+                                bgTex.getColorAt(aa * invLa, v) | 0xFF000000);
                     } else {
-                        bi.setRgb(aa, bb, getIme().COULEUR_FOND_INT(aa, bb) & 0x00FFFFFF);
+                        bi.setRgb(aa, bb, 0);
                     }
                 } else {
-                    bi.setRgb(aa, bb, ime.getElementCouleur(aa, bb) | 0xFF000000);
+                    bi.setRgb(aa, bb, colors[idx] | 0xFF000000);
                 }
             }
         }
-        // this.bi = bi;
         return bi;
     }
 
     @Override
     public Image imageInvX() {
         Image bi2 = new Image(la, ha);
-        for (int i = 0; i < la; i++) {
-            for (int j = 0; j < ha; j++) {
-                int elementCouleur = 0;
-                if (ime != null && (ime.getElementPoint(i, j) == null ||
-                        ime.getElementPoint(i, j).equals(INFINITY) || ime.getElementID(i, j) != idImg())) {
-                    if (texture() != null) {
-                        elementCouleur = texture().getColorAt(1.0 * i / la, 1.0 * j / ha) | 0xFF000000;
+        ITexture bgTex = texture();
+        double invLa = 1.0 / (double) la;
+        double invHa = 1.0 / (double) ha;
+        long curId = idImg();
+        double infZ = INFINITY.getZ();
+        for (int j = 0; j < ha; j++) {
+            int rowOffset = j * la;
+            double v = j * invHa;
+            for (int i = 0; i < la; i++) {
+                int idx = rowOffset + i;
+                int elementCouleur;
+                if (ime != null && (ime.coordinate[idx] == null ||
+                        ime.coordinate[idx].equals(INFINITY) || ime.imeId[idx] != curId || ime.imeProf[idx] == infZ)) {
+                    if (bgTex != null) {
+                        elementCouleur = bgTex.getColorAt(i * invLa, v) | 0xFF000000;
                     } else {
-                        elementCouleur = getIme().COULEUR_FOND_INT(i, j) & 0x00FFFFFF;
+                        elementCouleur = 0;
                     }
                 } else {
-                    elementCouleur = ime.getElementCouleur(i, j) | 0xFF000000;
+                    elementCouleur = ime.color[idx] | 0xFF000000;
                 }
                 bi2.setRgb(la - i - 1, j, elementCouleur);
-
             }
         }
         this.bi = bi2;
@@ -1328,137 +1421,26 @@ public class ZBufferImpl extends Representable implements ZBuffer {
             double u3,
             double v3
     ) {
-        Point p1 = camera().coordinatesPoint2D(pp1, this);
-        Point p2 = camera().coordinatesPoint2D(pp2, this);
-        Point p3 = camera().coordinatesPoint2D(pp3, this);
-
-        if (p1 == null || p2 == null || p3 == null) {
+        if (camera() == null || pp1 == null || pp2 == null || pp3 == null) {
             return;
         }
-
-        TRI tri = new TRI(pp1, pp2, pp3, texture);
-        Point3D normale = tri.normale();
-
-        double inter = incrementOptimizer.computeIncrement(
-                maxDistance(p1, p2, p3)
-        );
-
-        if (!(inter > 0.0)
-                || Double.isNaN(inter)
-                || Double.isInfinite(inter)) {
-            return;
-        }
-
-        for (double a = 0.0; a <= 1.0; a += inter) {
-
-            double maxB = 1.0 - a;
-
-            for (double b = 0.0; b <= maxB; b += inter) {
-
-                double w1 = 1.0 - a - b;
-                double w2 = a;
-                double w3 = b;
-
-                Point3D pFinal =
-                        pp1.mult(w1)
-                                .plus(pp2.mult(w2))
-                                .plus(pp3.mult(w3));
-
-                /*
-                 * Interpolation UV barycentrique.
-                 */
-                double u =
-                        u1 * w1
-                                + u2 * w2
-                                + u3 * w3;
-
-                double v =
-                        v1 * w1
-                                + v2 * w2
-                                + v3 * w3;
-
-                pFinal.setNormale(normale);
-                pFinal.texture(texture);
-
-                if (displayType <= SURFACE_DISPLAY_TEXT_TRI) {
-
-                    if (texture != null) {
-                        testDeep(
-                                pFinal,
-                                texture,
-                                u,
-                                v,
-                                (ParametricSurface) null
-                        );
-                    } else {
-                        testDeep(pFinal);
-                    }
-
-                } else {
-
-                    if (texture != null) {
-                        testDeep(
-                                pFinal,
-                                texture.getColorAt(u, v)
-                        );
-                    } else {
-                        testDeep(pFinal);
-                    }
-                }
-            }
-        }
+        List<FrustumPolygonIntersection.TexturedPoint> triPts = new ArrayList<>(3);
+        triPts.add(new FrustumPolygonIntersection.TexturedPoint(pp1, u1, v1));
+        triPts.add(new FrustumPolygonIntersection.TexturedPoint(pp2, u2, v2));
+        triPts.add(new FrustumPolygonIntersection.TexturedPoint(pp3, u3, v3));
+        List<FrustumPolygonIntersection.TexturedPoint> clipped = intersection(triPts);
+        renderClippedPolygon(clipped, texture, null);
     }
+
     public void tracerTriangle(Point3D pp1, Point3D pp2, Point3D pp3,
                                ITexture t,
                                double u0, double v0, double u1, double v1) {
         if (camera() == null || pp1 == null || pp2 == null || pp3 == null)
             return;
-        Point p1 = camera().coordinatesPoint2D(pp1, this);
-        Point p2 = camera().coordinatesPoint2D(pp2, this);
-        Point p3 = camera().coordinatesPoint2D(pp3, this);
-
-        int checkedFalse = 0;
-        if (!checkScreen(p1) || isOccupied(pp1))
-            checkedFalse++;
-        if (!checkScreen(p2) || isOccupied(pp2))
-            checkedFalse++;
-        if (!checkScreen(p3) || isOccupied(pp3))
-            checkedFalse++;
-
-        if (checkedFalse >= CHECKED_POINT_SIZE_TRI) {
-            return;
-        }
-        Point3D[] uvs = new Point3D[]{Point3D.n(u0, v0, 0.0), Point3D.n(u1, v0, 0.0), Point3D.n(u1, v1, 0.0),
-                Point3D.n(u0, v1, 0.0)};
-        Point3D n = pp1.moins(pp2).prodVect(pp3.moins(pp2)).norme1();
-        int col = t.getColorAt(u0, v0);
-
-        double iteres1 = incrementOptimizer.computeIncrement((1 + mathUtilPow2(p1, p2)));
-        for (double a = 0; a < 1.0; a += iteres1) {
-            Point3D p3a = pp1.plus(pp2.moins(pp1).mult(a));
-            Point3D uv3a = uvs[0].plus(uvs[1].moins(uvs[0]).mult(a));
-            Point pp = camera().coordinatesPoint2D(p3a, this);
-            if (pp != null) {
-                double iteres2 = 1.0 / (1 + mathUtilPow2(p3, pp));
-                Point3D p3ab;
-                for (double b = 0; b <= 1.0/*
-                 * Math.sqrt(p3a.moins(pp3).norme()*p3a.moins(pp3).norme()
-                 * -pp2.moins(pp1).norme()*pp2.moins(pp1).norme())>=b
-                 */; b += iteres2) {
-                    p3ab = p3a.plus(pp3.moins(p3a).mult(b));
-                    Point3D uv3ab = uv3a.plus(uvs[2].moins(uv3a).mult(b));
-                    // Corriger la méthode.
-                    p3ab.setNormale(n);
-                    // Point p22 = coordonneesPoint2D(p);
-                    if (displayType <= SURFACE_DISPLAY_TEXT_TRI) {
-                        // testDeep(p3ab, t.getColorAt(u0 + a * (u1 - u0), v0 + b * (v1 - v0)));
-                        testDeep(p3ab, t.getColorAt(uv3ab.getX(), uv3ab.getY()));
-                    } else if (displayType >= SURFACE_DISPLAY_COL_TRI)
-                        testDeep(p3ab, col);
-                    // LINES, POINTS;
-                }
-            }
-        }
+        ITexture tex = (displayType >= SURFACE_DISPLAY_COL_TRI && t != null)
+                ? new ColorTexture(t.getColorAt(u0, v0))
+                : t;
+        tracerTriangle(pp1, pp2, pp3, tex, u0, v0, u1, v0, u1, v1);
     }
 
     @Override
@@ -1709,234 +1691,38 @@ public class ZBufferImpl extends Representable implements ZBuffer {
                     if (n != null) {
                         if (testDeep(pFinal, n.texture(), u, v, n)) {
                             Point ce = camera().coordinatesPoint2D(pFinal, that);
-                            ime.uMap[(int) ce.getX()][(int) ce.getY()] = u;
-                            ime.vMap[(int) ce.getX()][(int) ce.getY()] = v;
-
+                            if (ce != null) {
+                                ime.setUv((int) ce.getX(), (int) ce.getY(), u, v);
+                            }
                         }
                     } else if (texture != null) {
                         if (testDeep(pFinal, texture, u, v, n)) {
                             Point ce = camera().coordinatesPoint2D(pFinal, that);
-                            ime.uMap[(int) ce.getX()][(int) ce.getY()] = u;
-                            ime.vMap[(int) ce.getX()][(int) ce.getY()] = v;
-
+                            if (ce != null) {
+                                ime.setUv((int) ce.getX(), (int) ce.getY(), u, v);
+                            }
                         }
                     } else {
                         if (testDeep(pFinal, Color.newCol(255, 175, 175))) {
                             Point ce = camera().coordinatesPoint2D(pFinal, that);
-                            ime.uMap[(int) ce.getX()][(int) ce.getY()] = u;
-                            ime.vMap[(int) ce.getX()][(int) ce.getY()] = v;
-
+                            if (ce != null) {
+                                ime.setUv((int) ce.getX(), (int) ce.getY(), u, v);
+                            }
                         }
                     }
                 } else {
                     ColorTexture col = new ColorTexture(Color.newCol(255, 0, 0).getRgb());
                     if (testDeep(pFinal, col, u, v, n)) {
                         Point ce = camera().coordinatesPoint2D(pFinal, that);
-                        ime.uMap[(int) ce.getX()][(int) ce.getY()] = u;
-                        ime.vMap[(int) ce.getX()][(int) ce.getY()] = v;
-
+                        if (ce != null) {
+                            ime.setUv((int) ce.getX(), (int) ce.getY(), u, v);
+                        }
                     }
                 }
             }
         }
 
         // }
-    }
-
-    private void tracerQuad8uv(Point3D pp1, Point3D pp2, Point3D pp3, Point3D pp4, ITexture texture, double[] textUv,
-                               ParametricSurface n) {
-
-        Point p1, p2, p3, p4;
-        p1 = camera().coordinatesPoint2D(pp1, this);
-        p2 = camera().coordinatesPoint2D(pp2, this);
-        p3 = camera().coordinatesPoint2D(pp3, this);
-        p4 = camera().coordinatesPoint2D(pp4, this);
-
-        Vec v1 = new Vec(5);
-        Vec v2 = new Vec(5);
-        Vec v3 = new Vec(5);
-        Vec v4 = new Vec(5);
-
-        v1.setValues(pp1.getX(), pp1.getY(), pp1.getZ(), textUv[0], textUv[1]);
-        v2.setValues(pp2.getX(), pp2.getY(), pp2.getZ(), textUv[2], textUv[3]);
-        v3.setValues(pp3.getX(), pp3.getY(), pp3.getZ(), textUv[4], textUv[5]);
-        v4.setValues(pp4.getX(), pp4.getY(), pp4.getZ(), textUv[6], textUv[7]);
-
-        int checkedFalse = 0;
-        if (!checkScreen(p1) || isOccupied(pp1))
-            checkedFalse++;
-        if (!checkScreen(p2) || isOccupied(pp2))
-            checkedFalse++;
-        if (!checkScreen(p3) || isOccupied(pp3))
-            checkedFalse++;
-        if (!checkScreen(p4) || isOccupied(pp4))
-            checkedFalse++;
-
-        if (p1 == null || p2 == null || p3 == null || p4 == null || checkedFalse >= CHECKED_POINT_SIZE_QUADS)
-            return;
-
-        TRI triBas = new TRI(pp1, pp2, pp3, texture);
-        Point3D normale = triBas.normale();
-        double inter = incrementOptimizer.computeIncrement((maxDistance(p1, p2, p3, p4) + 1) * 12.0);
-        for (double a = 0; a < 1.0; a += inter) {
-            Vec pElevation1 = v1.add(v1.multiply(-1d).add(v2).multiply(a));
-            Vec pElevation2 = v4.add(v4.multiply(-1d).add(v3).multiply(a));
-            double u00 = textUv[0] + (textUv[2] - textUv[0]) * a;
-            double u01 = textUv[4] + (textUv[2] - textUv[4]) * a;
-            double inter2 = incrementOptimizer.computeIncrement((maxDistance(
-                    camera().coordinatesPoint2D(new Point3D(pElevation1.get(0), pElevation1.get(1), pElevation1.get(2)),
-                            this),
-                    camera().coordinatesPoint2D(new Point3D(pElevation2.get(0), pElevation2.get(1), pElevation2.get(2)),
-                            this))
-                    + 1.) * 12.0);
-            for (double b = 0; b < 1.0; b += inter2) {
-                Vec pFinal0 = (pElevation1.add(pElevation1.multiply(-1d).add(pElevation2).multiply(b)));
-                double u = pFinal0.get(3);
-                double v = pFinal0.get(4);
-
-                Point3D pFinal = new Point3D(pFinal0.get(0), pFinal0.get(1), pFinal0.get(2));
-                pFinal.setNormale(normale);
-                pFinal.texture(texture);
-                /*
-                 * if (n != null) {
-                 * pFinal.setNormale(n.calculerNormale3D(u, v));
-                 * if (displayType == DISPLAY_ALL) {
-                 * pFinal = n.calculerPoint3D(u, v);
-                 * pFinal.texture(new ColorTexture(texture.getColorAt(u, v)));
-                 * } else {
-                 * pFinal.setNormale(normale);
-                 * pFinal.texture(new ColorTexture(texture.getColorAt(u, v)));
-                 * }
-                 * }
-                 */
-                if (displayType <= SURFACE_DISPLAY_TEXT_QUADS) {
-                    /*
-                     * if (n != null) {
-                     * if (testDeep(pFinal, n.texture(), u, v, n)) {
-                     * Point ce = camera().coordonneesPoint2D(pFinal, that);
-                     * ime.uMap[(int) ce.getX()][(int) ce.getY()] = u;
-                     * ime.vMap[(int) ce.getX()][(int) ce.getY()] = v;
-                     * ime.rMap[(int) ce.getX()][(int) ce.getY()] = n;
-                     *
-                     * }
-                     * } else
-                     */
-                    if (texture != null) {
-                        if (testDeep(pFinal, texture, u, v, n)) {
-                            Point ce = camera().coordinatesPoint2D(pFinal, that);
-                            ime.uMap[(int) ce.getX()][(int) ce.getY()] = u;
-                            ime.vMap[(int) ce.getX()][(int) ce.getY()] = v;
-                            ime.rMap[(int) ce.getX()][(int) ce.getY()] = n;
-
-                        }
-                    } else {
-                        if (testDeep(pFinal, Color.newCol(255, 175, 175).getRgb())) {
-                            Point ce = camera().coordinatesPoint2D(pFinal, that);
-                            ime.uMap[(int) ce.getX()][(int) ce.getY()] = u;
-                            ime.vMap[(int) ce.getX()][(int) ce.getY()] = v;
-                            ime.rMap[(int) ce.getX()][(int) ce.getY()] = n;
-
-                        }
-                    }
-                } else {
-                    ColorTexture col = new ColorTexture(Color.newCol(1f, 0f, 0f).getRgb());
-                    if (testDeep(pFinal, col, u, v, n)) {
-                        Point ce = camera().coordinatesPoint2D(pFinal, that);
-                        ime.uMap[(int) ce.getX()][(int) ce.getY()] = u;
-                        ime.vMap[(int) ce.getX()][(int) ce.getY()] = v;
-                        ime.rMap[(int) ce.getX()][(int) ce.getY()] = n;
-
-                    }
-                }
-            }
-        }
-    }
-
-    /**
-     * Renders a quadrilateral surface defined by four 3D points and applies texture mapping.
-     * This method computes 2D projections, handles optimizations for rendering,
-     * and manages texture parameterization as well as normal computations.
-     *
-     * @param pp1     The first vertex of the quadrilateral in 3D space.
-     * @param pp2     The second vertex of the quadrilateral in 3D space.
-     * @param pp3     The third vertex of the quadrilateral in 3D space.
-     * @param pp4     The fourth vertex of the quadrilateral in 3D space.
-     * @param texture The texture to be applied to the quadrilateral.
-     * @param u0      The starting U texture coordinate.
-     * @param u1      The ending U texture coordinate.
-     * @param v0      The starting V texture coordinate.
-     * @param v1      The ending V texture coordinate.
-     * @param n       An optional parametric surface that defines normals and points for advanced rendering.
-     */
-    public void tracerQuadBak(Point3D pp1, Point3D pp2, Point3D pp3, Point3D pp4, ITexture texture, double u0, double u1,
-                           double v0, double v1, ParametricSurface n) {
-        Point p1, p2, p3, p4;
-        p1 = camera().coordinatesPoint2D(pp1, this);
-        p2 = camera().coordinatesPoint2D(pp2, this);
-        p3 = camera().coordinatesPoint2D(pp3, this);
-        p4 = camera().coordinatesPoint2D(pp4, this);
-/*
-        double max = 0.0;
-        if ((max = maxDouble(maxDistance(p1, p2), maxDistance(p2, p3), maxDistance(p3, p4), maxDistance(p4, p1))) < 0.001) {
-            testDeep(pp1, texture, u0, v0, (ParametricSurface) null);
-            testDeep(pp2, texture, u1, v0, (ParametricSurface) null);
-            testDeep(pp3, texture, u1, v1, (ParametricSurface) null);
-            testDeep(pp4, texture, u0, v1, (ParametricSurface) null);
-            return;
-        }
-*/
-        if (p1 == null || p2 == null || p3 == null || p4 == null /*|| (checkScreenCount(new Point3D[]{pp1, pp2, pp3, pp4}) < 1*/)
-            return;
-
-        boolean check1 = camera().calculerPointDansRepere(pp1).getZ() < near();
-        boolean check2 = camera().calculerPointDansRepere(pp2).getZ() < near();
-        boolean check3 = camera().calculerPointDansRepere(pp3).getZ() < near();
-        boolean check4 = camera().calculerPointDansRepere(pp4).getZ() < near();
-
-        if (!check1 && !check2 && !check3 && !check4)
-            ;//return;
-
-        TRI triBas = new TRI(pp1, pp2, pp3, texture);
-        Point3D normale = triBas.normale();
-        double inter = incrementOptimizer.computeIncrement((maxDistance(p1, p2, p3, p4) + 1) * 12);
-        for (double a = 0; a < 1.0; a += inter) {
-            Point3D pElevation1 = pp1.plus(pp1.mult(-1d).plus(pp2).mult(a));
-            Point3D pElevation2 = pp4.plus(pp4.mult(-1d).plus(pp3).mult(a));
-
-            double inter2 = incrementOptimizer
-                    .computeIncrement((maxDistance(camera().coordinatesPoint2D(pElevation1, this),
-                            camera().coordinatesPoint2D(pElevation2, this)) + 1.) * 3.);
-            for (double b = 0; b < 1.0; b += inter2) {
-                Point3D pFinal = (pElevation1.plus(pElevation1.mult(-1d).plus(pElevation2).mult(b)));
-                double uPoint = u0 + (u1 - u0) * a;
-                double vPoint = v0 + (v1 - v0) * b;
-                pFinal.setNormale(normale);
-                pFinal.texture(texture);
-                if (n != null) {
-                    pFinal.setNormale(n.calculerNormale3D(uPoint, vPoint));
-                    if (displayType == DISPLAY_ALL) {
-                        pFinal = n.calculerPoint3D(uPoint, vPoint);
-                        pFinal.texture(texture);
-                    } else {
-                        pFinal.setNormale(normale);
-                        pFinal.texture(texture);
-
-                    }
-                }
-                if (displayType <= SURFACE_DISPLAY_TEXT_QUADS) {
-                    if (n != null) {
-                        // testDeep(pFinal, n.texture().getColorAt(uPoint, vPoint));
-                        testDeep(pFinal, n.texture(), uPoint, vPoint, n);
-                    } else {
-                        pFinal.texture(texture);
-                        testDeep(pFinal, texture.getColorAt(uPoint, vPoint));
-                    }
-                } else {
-                    pFinal.texture(texture);
-                    testDeep(pFinal, texture.getColorAt(uPoint, vPoint));
-                }
-            }
-        }
     }
 
     private void renderClippedPolygon(
@@ -2011,36 +1797,55 @@ public class ZBufferImpl extends Representable implements ZBuffer {
             ITexture texture,
             ParametricSurface n
     ) {
+        ITexture activeTex = (displayType <= SURFACE_DISPLAY_TEXT_QUADS && n != null) ? n.texture() : texture;
+        if (activeTex == null) {
+            return;
+        }
+        Camera cam = camera();
+        ImageMapElement imeLocal = this.ime;
+        if (cam == null || imeLocal == null) {
+            return;
+        }
+
         Point3D pp1 = tp1.p;
         Point3D pp2 = tp2.p;
         Point3D pp3 = tp3.p;
 
-        Point sp1 = camera().coordinatesPoint2D(pp1, this);
-        Point sp2 = camera().coordinatesPoint2D(pp2, this);
-        Point sp3 = camera().coordinatesPoint2D(pp3, this);
+        double[] zBuf = new double[1];
 
-        if (sp1 == null || sp2 == null || sp3 == null) {
+        Point sp1 = cam.projectAndDepth(pp1, this, zBuf);
+        if (sp1 == null) return;
+        double z1 = zBuf[0];
+
+        Point sp2 = cam.projectAndDepth(pp2, this, zBuf);
+        if (sp2 == null) return;
+        double z2 = zBuf[0];
+
+        Point sp3 = cam.projectAndDepth(pp3, this, zBuf);
+        if (sp3 == null) return;
+        double z3 = zBuf[0];
+
+        final double EPS = 1e-12;
+        if (Math.abs(z1) < EPS || Math.abs(z2) < EPS || Math.abs(z3) < EPS) {
             return;
         }
 
-        /*
-         * Coordonnées dans le repère caméra.
-         * IMPORTANT : utiliser la profondeur caméra,
-         * pas le Z monde.
-         */
-        Point3D cp1 = camera().calculerPointDansRepere(pp1);
-        Point3D cp2 = camera().calculerPointDansRepere(pp2);
-        Point3D cp3 = camera().calculerPointDansRepere(pp3);
+        double sp1x = sp1.x, sp1y = sp1.y;
+        double sp2x = sp2.x, sp2y = sp2.y;
+        double sp3x = sp3.x, sp3y = sp3.y;
 
-        double z1 = cp1.getZ();
-        double z2 = cp2.getZ();
-        double z3 = cp3.getZ();
+        double denominator = edge(sp2x, sp2y, sp3x, sp3y, sp1x, sp1y);
+        if (Math.abs(denominator) < 1e-12) {
+            return;
+        }
 
-        final double EPS = 1e-12;
-
-        if (Math.abs(z1) < EPS ||
-                Math.abs(z2) < EPS ||
-                Math.abs(z3) < EPS) {
+        int width = la();
+        int height = ha();
+        int minX = Math.max(0, (int) Math.min(sp1x, Math.min(sp2x, sp3x)));
+        int maxX = Math.min(width - 1, (int) Math.max(sp1x, Math.max(sp2x, sp3x)));
+        int minY = Math.max(0, (int) Math.min(sp1y, Math.min(sp2y, sp3y)));
+        int maxY = Math.min(height - 1, (int) Math.max(sp1y, Math.max(sp2y, sp3y)));
+        if (minX > maxX || minY > maxY) {
             return;
         }
 
@@ -2048,9 +1853,6 @@ public class ZBufferImpl extends Representable implements ZBuffer {
         double invZ2 = 1.0 / z2;
         double invZ3 = 1.0 / z3;
 
-        /*
-         * Valeurs pré-divisées pour la correction perspective.
-         */
         double uOverZ1 = tp1.u * invZ1;
         double uOverZ2 = tp2.u * invZ2;
         double uOverZ3 = tp3.u * invZ3;
@@ -2059,182 +1861,124 @@ public class ZBufferImpl extends Representable implements ZBuffer {
         double vOverZ2 = tp2.v * invZ2;
         double vOverZ3 = tp3.v * invZ3;
 
-        /*
-         * Bounding box écran.
-         */
-        int minX = Math.max(
-                0,
-                (int) Math.min(sp1.x, Math.min(sp2.x, sp3.x))
-        );
+        double xOverZ1 = pp1.getX() * invZ1, yOverZ1 = pp1.getY() * invZ1, zOverZ1 = pp1.getZ() * invZ1;
+        double xOverZ2 = pp2.getX() * invZ2, yOverZ2 = pp2.getY() * invZ2, zOverZ2 = pp2.getZ() * invZ2;
+        double xOverZ3 = pp3.getX() * invZ3, yOverZ3 = pp3.getY() * invZ3, zOverZ3 = pp3.getZ() * invZ3;
 
-        int maxX = Math.min(
-                la() - 1,
-                (int) Math.max(sp1.x, Math.max(sp2.x, sp3.x))
-        );
+        double invDenom = 1.0 / denominator;
+        double dw1dx = (sp3y - sp2y) * invDenom;
+        double dw2dx = (sp1y - sp3y) * invDenom;
 
-        int minY = Math.max(
-                0,
-                (int) Math.min(sp1.y, Math.min(sp2.y, sp3.y))
-        );
+        Scene sc = scene();
+        boolean hasLights = sc != null && !sc.lumieres().isEmpty();
+        boolean computeParametricNormal = hasLights && n != null && !(n instanceof Polygon);
+        Point3D faceNormal = pp3.moins(pp1).prodVect(pp2.moins(pp1)).norme1();
+        Point3D camEye = cam.getEye();
+        boolean forcePosNormals = this.FORCE_POSITIVE_NORMALS;
+        double eyeX = camEye != null ? camEye.getX() : 0.0;
+        double eyeY = camEye != null ? camEye.getY() : 0.0;
+        double eyeZ = camEye != null ? camEye.getZ() : 0.0;
+        boolean hasEye = camEye != null && (eyeX != 0.0 || eyeY != 0.0 || eyeZ != 0.0);
 
-        int maxY = Math.min(
-                ha() - 1,
-                (int) Math.max(sp1.y, Math.max(sp2.y, sp3.y))
-        );
-
-        double denominator =
-                edge(
-                        sp2.x, sp2.y,
-                        sp3.x, sp3.y,
-                        sp1.x, sp1.y
-                );
-        double area = edge(
-                sp1.x, sp1.y,
-                sp2.x, sp2.y,
-                sp3.x, sp3.y
-        );
-
-        if (Math.abs(area) < 1e-12) {
-            return;
+        Point3D preOrientedFaceNormal = faceNormal;
+        boolean faceNormalZero = true;
+        if (faceNormal != null) {
+            double fnx = faceNormal.getX(), fny = faceNormal.getY(), fnz = faceNormal.getZ();
+            faceNormalZero = (fnx * fnx + fny * fny + fnz * fnz) == 0.0;
+            if (!faceNormalZero && hasLights && forcePosNormals && hasEye
+                    && (fnx * eyeX + fny * eyeY + fnz * eyeZ) < 0.0) {
+                preOrientedFaceNormal = Point3D.of(-fnx, -fny, -fnz);
+            }
         }
 
-        boolean ccw = area > 0.0;
+        double[] profBuf = imeLocal.imeProf;
+        long[] idBuf = imeLocal.imeId;
+        int[] colorBuf = imeLocal.color;
+        Point3D[] coordBuf = imeLocal.coordinate;
+        Representable[] repBuf = imeLocal.imeRepresentable;
+        Representable[] rMapBuf = imeLocal.rMap;
+        double[] uBuf = imeLocal.uMap;
+        double[] vBuf = imeLocal.vMap;
+        long curId = this.idImg;
+        double infZ = INFINITY.getZ();
+        Representable curRep = this.toDrawR;
 
-        TRI tri = new TRI(pp1, pp2, pp3, texture);
-        Point3D faceNormal = tri.normale();
-
+        double startPx = minX + 0.5;
         for (int y = minY; y <= maxY; y++) {
+            double py = y + 0.5;
+            double w1 = edge(sp2x, sp2y, sp3x, sp3y, startPx, py) * invDenom;
+            double w2 = edge(sp3x, sp3y, sp1x, sp1y, startPx, py) * invDenom;
+            int rowOffset = y * width;
 
-            for (int x = minX; x <= maxX; x++) {
-
-                /*
-                 * Centre du pixel.
-                 */
-                double px = x + 0.5;
-                double py = y + 0.5;
-
-                double w1 =
-                        edge(
-                                sp2.x, sp2.y,
-                                sp3.x, sp3.y,
-                                px, py
-                        ) / denominator;
-
-                double w2 =
-                        edge(
-                                sp3.x, sp3.y,
-                                sp1.x, sp1.y,
-                                px, py
-                        ) / denominator;
-
+            for (int x = minX; x <= maxX; x++, w1 += dw1dx, w2 += dw2dx) {
                 double w3 = 1.0 - w1 - w2;
-
-                /*
-                 * Hors du triangle.
-                 */
-                if (w1 < -EPS ||
-                        w2 < -EPS ||
-                        w3 < -EPS) {
+                if (w1 < -EPS || w2 < -EPS || w3 < -EPS) {
                     continue;
                 }
 
-                /*
-                 * Interpolation perspective-correcte de 1/Z.
-                 */
-                double invZ =
-                        w1 * invZ1 +
-                                w2 * invZ2 +
-                                w3 * invZ3;
-
+                double invZ = w1 * invZ1 + w2 * invZ2 + w3 * invZ3;
                 if (Math.abs(invZ) < EPS) {
                     continue;
                 }
 
-                /*
-                 * UV perspective-corrects.
-                 */
-                double u =
-                        (
-                                w1 * uOverZ1 +
-                                        w2 * uOverZ2 +
-                                        w3 * uOverZ3
-                        ) / invZ;
-
-                double v =
-                        (
-                                w1 * vOverZ1 +
-                                        w2 * vOverZ2 +
-                                        w3 * vOverZ3
-                        ) / invZ;
-
-                /*
-                 * Position 3D perspective-correcte.
-                 *
-                 * Même principe :
-                 *
-                 * X = (Σ wi Xi/Zi) / (Σ wi/Zi)
-                 */
-                Point3D pFinal =
-                        pp1.mult(w1 * invZ1)
-                                .plus(
-                                        pp2.mult(w2 * invZ2)
-                                )
-                                .plus(
-                                        pp3.mult(w3 * invZ3)
-                                )
-                                .mult(1.0 / invZ);
-
-                pFinal.texture(texture);
-
-                if (n != null && !(n instanceof Polygon) && scene() != null && !scene().lumieres().isEmpty()) {
-
-                    Point3D normal =
-                            n.calculerNormale3D(u, v);
-
-                    if (normal != null) {
-                        pFinal.setNormale(normal);
-                    } else {
-                        pFinal.setNormale(faceNormal);
-                    }
-
-                } else {
-                    pFinal.setNormale(faceNormal);
+                double deep = -1.0 / invZ;
+                int idx = rowOffset + x;
+                if (!(idBuf[idx] != curId || deep >= profBuf[idx] || profBuf[idx] == infZ)) {
+                    continue;
                 }
 
-                /*
-                 * Ton ZBuffer existant décide toujours
-                 * de la visibilité finale.
-                 */
-                if (displayType <= SURFACE_DISPLAY_TEXT_QUADS) {
+                double invInvZ = 1.0 / invZ;
+                double u = (w1 * uOverZ1 + w2 * uOverZ2 + w3 * uOverZ3) * invInvZ;
+                double v = (w1 * vOverZ1 + w2 * vOverZ2 + w3 * vOverZ3) * invInvZ;
 
-                    if (n != null) {
-                        testDeep(
-                                x, y,
-                                pFinal,
-                                n.texture(),
-                                u,
-                                v,
-                                n);
-                    } else {
-                        testDeep(
-                                x, y,
-                                pFinal,
-                                texture,
-                                u,
-                                v,
-                                n);
+                int cc = activeTex.getColorAt(u, v);
+
+                double px3d = (w1 * xOverZ1 + w2 * xOverZ2 + w3 * xOverZ3) * invInvZ;
+                double py3d = (w1 * yOverZ1 + w2 * yOverZ2 + w3 * yOverZ3) * invInvZ;
+                double pz3d = (w1 * zOverZ1 + w2 * zOverZ2 + w3 * zOverZ3) * invInvZ;
+
+                Point3D pFinal = Point3D.of(px3d, py3d, pz3d);
+                pFinal.texture(texture);
+
+                Point3D normal = faceNormal;
+                if (computeParametricNormal) {
+                    Point3D paramNorm = n.calculerNormale3D(u, v);
+                    if (paramNorm != null) {
+                        normal = paramNorm;
                     }
+                }
+                pFinal.setNormale(normal);
 
+                if (hasLights) {
+                    Point3D lightNorm;
+                    if (!computeParametricNormal && !faceNormalZero) {
+                        lightNorm = preOrientedFaceNormal;
+                    } else if (normal == null) {
+                        lightNorm = camEye != null ? Point3D.of(px3d - eyeX, py3d - eyeY, pz3d - eyeZ) : Point3D.O0;
+                    } else {
+                        double lnx = normal.getX(), lny = normal.getY(), lnz = normal.getZ();
+                        if (lnx * lnx + lny * lny + lnz * lnz == 0.0) {
+                            lightNorm = camEye != null ? Point3D.of(px3d - eyeX, py3d - eyeY, pz3d - eyeZ) : Point3D.O0;
+                        } else if (forcePosNormals && hasEye && (lnx * eyeX + lny * eyeY + lnz * eyeZ) < 0.0) {
+                            lightNorm = Point3D.of(-lnx, -lny, -lnz);
+                        } else {
+                            lightNorm = normal;
+                        }
+                    }
+                    cc = sc.lumiereTotaleCouleur(cc | 0xff000000, pFinal, lightNorm);
                 } else {
+                    cc = cc | 0xff000000;
+                }
 
-                    testDeep(
-                            x, y,
-                            pFinal,
-                            texture,
-                            u,
-                            v,
-                            n);
-
+                idBuf[idx] = curId;
+                colorBuf[idx] = cc;
+                profBuf[idx] = deep;
+                coordBuf[idx] = pFinal;
+                uBuf[idx] = u;
+                vBuf[idx] = v;
+                if (curRep != null) {
+                    repBuf[idx] = curRep;
+                    rMapBuf[idx] = curRep;
                 }
             }
         }
@@ -2266,37 +2010,7 @@ public class ZBufferImpl extends Representable implements ZBuffer {
     }
 
     public void tracerTriangle(Point3D pp1, Point3D pp2, Point3D pp3, ITexture c) {
-        Point p1, p2, p3;
-        p1 = camera().coordinatesPoint2D(pp1, this);
-        p2 = camera().coordinatesPoint2D(pp2, this);
-        p3 = camera().coordinatesPoint2D(pp3, this);
-        if (p1 == null || p2 == null || p3 == null) {
-            return;
-        }
-
-        Point3D n = (pp3.moins(pp1)).prodVect(pp2.moins(pp1)).norme1();
-
-        int checked = 0;
-        if (!checkScreen(p1) || isOccupied(pp1))
-            checked++;
-        if (!checkScreen(p2) || isOccupied(pp2))
-            checked++;
-        if (!checkScreen(p3) || isOccupied(pp3))
-            checked++;
-
-        if (checked >= CHECKED_POINT_SIZE_TRI)
-            return;
-        double iteres1 = incrementOptimizer.computeIncrement((maxDistance(p1, p2, p3) + 1) * 3);
-        for (double a = 0; a < 1.0; a += iteres1) {
-            Point3D p11 = pp1.plus(pp1.mult(-1d).plus(pp2).mult(a));
-            double iteres2 = incrementOptimizer.computeIncrement(maxDistance(p1, p2, p3) * 3);
-            for (double b = 0; b < 1.0; b += iteres2) {
-                Point3D p21 = p11.plus(p11.mult(-1d).plus(pp3).mult(b));
-                p21.setNormale(n);
-                p21.texture(c);
-                testDeep(p21);
-            }
-        }
+        tracerTriangle(pp1, pp2, pp3, c, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0);
     }
 
     public boolean unlock() {
@@ -2467,7 +2181,9 @@ public class ZBufferImpl extends Representable implements ZBuffer {
 
     public void idzpp() {
         idImg++;
-        ime = new ImageMap(la, ha).getIme();
+        if (this.ime == null || this.ime.la != la || this.ime.ha != ha) {
+            ime = new ImageMap(la, ha).getIme();
+        }
     }
 
     public boolean isFORCE_POSITIVE_NORMALS() {
@@ -2760,22 +2476,13 @@ public class ZBufferImpl extends Representable implements ZBuffer {
     }
 
     public class ImageMap {
+        private final ImageMapElement element;
 
         public ImageMap(int x, int y) {
             dimx = x;
             dimy = y;
-            ime = new ImageMapElement();
-            for (int i = 0; i < x; i++) {
-                for (int j = 0; j < y; j++) {
-                    ime.setElementID(i, j, idImg);
-                    ime.setElementPoint(i, j, INFINITY);
-                    if (texture() != null) {
-                        ime.setElementCouleur(i, j, texture().getColorAt(1. * i / la, 1. * j / ha));
-                    } else {
-                        ime.setElementCouleur(i, j, 0x00000000);
-                    }
-                }
-            }
+            this.element = new ImageMapElement();
+            ime = this.element;
         }
 
         public int getDimx() {
@@ -2819,13 +2526,13 @@ public class ZBufferImpl extends Representable implements ZBuffer {
 
         public boolean testDeep(Point3D p, ITexture texture, double u, double v, Representable representable) {
             try {
-                if (texture.getColorAt(u, v) != texture.getTransparent()
-                        && ime.testDeep(p, texture.getColorAt(u, v))) {
+                int col = texture.getColorAt(u, v);
+                if (col != texture.getTransparent()
+                        && ime.testDeep(p, col)) {
                     Point point = camera().coordinatesPoint2D(p, that);
-                    int x = (int) point.x, y = (int) point.y;
-                    ime.getuMap()[x][y] = u;
-                    ime.getvMap()[x][y] = v;
-                    ime.getrMap()[x][y] = representable;
+                    if (point != null) {
+                        ime.setUvR((int) point.x, (int) point.y, u, v, representable);
+                    }
                     return true;
                 }
             } catch (RuntimeException e) {
@@ -2837,7 +2544,6 @@ public class ZBufferImpl extends Representable implements ZBuffer {
         public void testDeep(Point3D pFinal, Point3D point3D, int colorAt, Representable n) {
             try {
                 testDeep(pFinal, point3D, colorAt);
-                Point point = camera().coordinatesPoint2D(pFinal, that);
             } catch (RuntimeException e) {
                 e.printStackTrace();
             }
@@ -2852,57 +2558,10 @@ public class ZBufferImpl extends Representable implements ZBuffer {
         }
 
         public ImageMapElement getIme() {
-            return new ImageMapElement();
+            return element;
         }
     }
 
-    /*
-        public List<FrustumPolygonIntersection.TexturedPoint> intersection(Point3D p1, Point3D p2, Point3D p3, Point3D p4, double u0, double u1, double v0, double v1) {
-            if (planes == null) {
-                updatePerpective();
-            }
-
-            List<FrustumPolygonIntersection.TexturedPoint> polygon =
-                    new ArrayList<>();
-
-            polygon.add(new FrustumPolygonIntersection.TexturedPoint(
-                    p1, u0, v0
-            ));
-
-            polygon.add(new FrustumPolygonIntersection.TexturedPoint(
-                    p2, u1, v0
-            ));
-
-            polygon.add(new FrustumPolygonIntersection.TexturedPoint(
-                    p3, u1, v1
-            ));
-
-            polygon.add(new FrustumPolygonIntersection.TexturedPoint(
-                    p4, u0, v1
-            ));
-
-            FrustumPolygonIntersection.Result result = FrustumPolygonIntersection.intersects(polygon, planes);
-
-            return switch (result.getType()) {
-                case NONE ->
-                    // Aucun morceau du polygone dans le frustum.
-                        null;
-                case PARTIAL -> {
-                    // Intersection partielle.
-                    List<FrustumPolygonIntersection.TexturedPoint> clipped =
-                            result.getPolygon();
-                    yield clipped;
-                }
-                case FULL -> {
-                    // Le polygone complet est dans le frustum.
-                    List<FrustumPolygonIntersection.TexturedPoint> full =
-                            result.getPolygon();
-                    yield full;
-                }
-            };
-
-        }
-    */
     private List<FrustumPolygonIntersection.Plane> createFrustumPlanes() {
         Point3D eye = camera().getEye();
 
@@ -2942,21 +2601,8 @@ public class ZBufferImpl extends Representable implements ZBuffer {
         Point3D farBottomRight = corners.farBottomRight;
         Point3D farBottomLeft = corners.farBottomLeft;
 
-        leftFrustum = new Polygon(nearTopLeft, nearBottomLeft, farBottomLeft, farTopLeft);
-        rightFrustum = new Polygon(nearTopRight, nearBottomRight, farBottomRight, farTopRight);
-        topFrustum = new Polygon(nearTopLeft, nearTopRight, farTopRight, farTopLeft);
-        bottomFrustum = new Polygon(nearBottomLeft, nearBottomRight, farBottomRight, farBottomLeft);
-        nearFrustum = new Polygon(nearTopLeft, nearTopRight, nearBottomRight, nearBottomLeft);
-        farFrustum = new Polygon(farTopLeft, farTopRight, farBottomRight, farBottomLeft);
-
-
-        Point3D insidePoint3D = (farBottomLeft.plus(farBottomRight).plus(farTopLeft).plus(farTopRight).
-                plus(nearBottomLeft).plus(nearBottomRight).plus(nearTopLeft).plus(nearTopRight)).mult(1. / 8.);
-        insidePoint3D =
-                eye.plus(
-                        forward.mult((near + far) * 0.5)
-                );
-        List<FrustumPolygonIntersection.Plane> planes = new ArrayList<>();
+        Point3D insidePoint3D = eye.plus(forward.mult((near + far) * 0.5));
+        List<FrustumPolygonIntersection.Plane> planes = new ArrayList<>(6);
         planes.add(createPlaneFrom3Points(nearTopLeft, nearBottomLeft, farBottomLeft, insidePoint3D));   // Left
         planes.add(createPlaneFrom3Points(nearTopRight, farBottomRight, nearBottomRight, insidePoint3D)); // Right
         planes.add(createPlaneFrom3Points(nearTopLeft, farTopRight, nearTopRight, insidePoint3D));       // Top
@@ -3170,24 +2816,20 @@ public class ZBufferImpl extends Representable implements ZBuffer {
         this.toDrawR = toDrawR;
     }
 
-    private Double near() {
-        return NEAR;
-    }
-
     public double getNear() {
-        return NEAR;
+        return near;
     }
 
     public void setNear(double near) {
-        ZBufferImpl.NEAR = near;
+        this.near = near;
     }
 
     public void setInfinite(double max) {
-        INFINITY_DEEP = max;
+        this.infinite = max;
     }
 
     public double getInfinite() {
-        return INFINITY_DEEP;
+        return infinite;
     }
 
     public List<FrustumPolygonIntersection.TexturedPoint> intersection(
@@ -3292,33 +2934,42 @@ public class ZBufferImpl extends Representable implements ZBuffer {
             double v,
             ParametricSurface surface) {
         try {
-            if (x3d == null)
+            if (x3d == null || x < 0 || x >= la || y < 0 || y >= ha || texture == null)
                 return false;
-            int cc = texture.getColorAt(u, v);
-            double deep = camera().distanceCamera(x3d);
-            // Proposed
-            double epsilon = Math.abs(deep) * 1e-4;
-            if (x >= 0 & x < la & y >= 0 & y < ha && (deep >= getIme().getElementProf(x, y) || getIme().getElementProf(x, y) == INFINITY.getZ())) {
-                Point3D n = x3d.getNormale();
-                // Vérifier : n.eye>0 sinon n = -n Avoir toutes les normales
-                // dans la même direction par rapport à la caméra.
-                if (n == null || n.norme() == 0)
-                    n = x3d.moins(camera().getEye());
-                else if (FORCE_POSITIVE_NORMALS && n.norme1().dot(scene().cameraActive().getEye().norme1()) < 0)
-                    n = n.mult(-1);
-                if (!scene().lumieres().isEmpty())
-                    cc = scene().lumiereTotaleCouleur(cc | 0xff000000, x3d, n);
-                else
+            Camera cam = camera();
+            ImageMapElement imeLocal = getIme();
+            if (cam == null || imeLocal == null)
+                return false;
+            double deep = cam.distanceCamera(x3d);
+            int idx = y * la + x;
+            double infZ = INFINITY.getZ();
+            if (imeLocal.imeId[idx] != idImg || deep >= imeLocal.imeProf[idx] || imeLocal.imeProf[idx] == infZ) {
+                int cc = texture.getColorAt(u, v);
+                Scene sc = scene();
+                if (sc != null && !sc.lumieres().isEmpty()) {
+                    Point3D n = x3d.getNormale();
+                    Point3D eye = cam.getEye();
+                    if (n == null) {
+                        n = eye != null ? Point3D.of(x3d.getX() - eye.getX(), x3d.getY() - eye.getY(), x3d.getZ() - eye.getZ()) : Point3D.O0;
+                    } else {
+                        double nx = n.getX(), ny = n.getY(), nz = n.getZ();
+                        if (nx * nx + ny * ny + nz * nz == 0.0) {
+                            n = eye != null ? Point3D.of(x3d.getX() - eye.getX(), x3d.getY() - eye.getY(), x3d.getZ() - eye.getZ()) : Point3D.O0;
+                        } else if (FORCE_POSITIVE_NORMALS && eye != null && (nx * eye.getX() + ny * eye.getY() + nz * eye.getZ()) < 0.0) {
+                            n = Point3D.of(-nx, -ny, -nz);
+                        }
+                    }
+                    cc = sc.lumiereTotaleCouleur(cc | 0xff000000, x3d, n);
+                } else {
                     cc = cc | 0xff000000;
-                getIme().setElementID(x, y, idImg);
-                getIme().setElementCouleur(x, y, cc);
-                getIme().setDeep(x, y, deep);
-                getIme().setElementPoint(x, y, x3d);
-                getIme().setElementProf(x, y, deep);
+                }
+                imeLocal.imeId[idx] = idImg;
+                imeLocal.color[idx] = cc;
+                imeLocal.imeProf[idx] = deep;
+                imeLocal.coordinate[idx] = x3d;
                 if (toDrawR != null) {
-                    getIme().setElementRepresentable(x, y, deep, toDrawR);
-                } else if (getCurrentRepresentable() != null) {
-                    getIme().setElementRepresentable(x, y, deep, x3d);
+                    imeLocal.imeRepresentable[idx] = toDrawR;
+                    imeLocal.rMap[idx] = toDrawR;
                 }
                 return true;
             }
@@ -3334,58 +2985,56 @@ public class ZBufferImpl extends Representable implements ZBuffer {
         int la, ha;
         int couleur_fond_int = -1;
         ImageMapElement instance;
-        Representable[][] imeRepresentable;
-        double[][] uMap;
-        double[][] vMap;
-        Representable[][] rMap;
-        Point3D[][] coordinate;
+        Representable[] imeRepresentable;
+        double[] uMap;
+        double[] vMap;
+        Representable[] rMap;
+        Point3D[] coordinate;
         int[] color;
-        long[][] imeId;
-        double[][] imeProf;
+        long[] imeId;
+        double[] imeProf;
 
         public ImageMapElement() {
             this.la = ZBufferImpl.this.la;
             this.ha = ZBufferImpl.this.ha;
-            this.coordinate = new Point3D[la][ha];
-            this.color = new int[la * ha];
-            this.imeId = new long[la][ha];
-            this.imeProf = new double[la][ha];
-            this.imeRepresentable = new Representable[la][ha];
-            this.uMap = new double[la][ha];
-            this.vMap = new double[la][ha];
-            this.rMap = new Representable[la][ha];
-            for (int i = 0; i < la; i++) {
-                for (int j = 0; j < ha; j++) {
-                    this.imeProf[i][j] = INFINITY.getZ();
-                    this.imeId[i][j] = idImg;
-                    this.color[j * la + i] = 0xff000000;// COULEUR_FOND_INT(i, j);
-                    this.imeRepresentable[i][j] = null;
-                    this.rMap[i][j] = null;
-                }
-            }
+            int size = Math.max(0, la * ha);
+            this.coordinate = new Point3D[size];
+            this.color = new int[size];
+            this.imeId = new long[size];
+            this.imeProf = new double[size];
+            this.imeRepresentable = new Representable[size];
+            this.uMap = new double[size];
+            this.vMap = new double[size];
+            this.rMap = new Representable[size];
+            Arrays.fill(this.imeProf, INFINITY.getZ());
+            Arrays.fill(this.imeId, idImg);
+            Arrays.fill(this.color, 0xff000000);
         }
 
         public Representable getElementRepresentable(int x, int y) {
             if (checkCoordinates(x, y)) {
-                return imeRepresentable[x][y];
+                int idx = y * la + x;
+                if (imeId[idx] == idImg) {
+                    return imeRepresentable[idx];
+                }
             }
             return null;
         }
 
         public void setElementRepresentable(int x, int y, double z, Representable representable) {
             if (checkCoordinates(x, y)) {
-                if ((this.getElementProf(x, y) < z && representable != null)
-                        || this.getElementRepresentable(x, y) == null) {
-                    // imeRepresentable[x][y] = representable;
-                    imeRepresentable[x][y] = getCurrentRepresentable();
-                    rMap[x][y] = representable;
+                int idx = y * la + x;
+                if ((imeId[idx] != idImg || (imeProf[idx] <= z && representable != null))
+                        || imeRepresentable[idx] == null) {
+                    imeRepresentable[idx] = getCurrentRepresentable();
+                    rMap[idx] = representable;
                 }
             }
         }
 
         public void setElementRepresentable(int x, int y, Representable toDrawR) {
             if (checkCoordinates(x, y)) {
-                imeRepresentable[x][y] = toDrawR;
+                imeRepresentable[y * la + x] = toDrawR;
             }
         }
 
@@ -3403,25 +3052,40 @@ public class ZBufferImpl extends Representable implements ZBuffer {
         }
 
         public int getElementCouleur(int x, int y) {
-            if (checkCoordinates(x, y)
-                    && this.imeId[x][y] == idImg
-                    && this.imeProf[x][y] > INFINITY.getZ()) {
-                return getRgbInt(this.color, x, y);
-            } else {
-                return COULEUR_FOND_INT(x, y);
+            if (checkCoordinates(x, y)) {
+                int idx = y * la + x;
+                if (this.imeId[idx] == idImg && this.imeProf[idx] > INFINITY.getZ()) {
+                    return this.color[idx];
+                }
             }
+            return COULEUR_FOND_INT(x, y);
         }
 
         public long getElementID(int x, int y) {
-            return this.imeId[x][y];
+            if (checkCoordinates(x, y)) {
+                return this.imeId[y * la + x];
+            }
+            return -1L;
         }
 
         public Point3D getElementPoint(int x, int y) {
-            return this.coordinate[x][y];
+            if (checkCoordinates(x, y)) {
+                int idx = y * la + x;
+                if (this.imeId[idx] == idImg) {
+                    return this.coordinate[idx];
+                }
+            }
+            return null;
         }
 
         protected double getElementProf(int x, int y) {
-            return this.imeProf[x][y];
+            if (checkCoordinates(x, y)) {
+                int idx = y * la + x;
+                if (this.imeId[idx] == idImg) {
+                    return this.imeProf[idx];
+                }
+            }
+            return INFINITY.getZ();
         }
 
         public ImageMapElement getInstance(int x, int y) {
@@ -3433,52 +3097,122 @@ public class ZBufferImpl extends Representable implements ZBuffer {
 
         protected int getRgbInt(int[] sc, int x, int y) {
             return color[x + y * la];
-
         }
 
         public void setElementCouleur(int x, int y, int pc) {
-            setElementID(x, y, idImg);
-            setRgbInts(pc, this.color, x, y);
+            if (checkCoordinates(x, y)) {
+                int idx = y * la + x;
+                this.imeId[idx] = idImg;
+                this.color[idx] = pc;
+            }
         }
 
         public void setElementID(int x, int y, long id) {
-            this.imeId[x][y] = idImg;
+            if (checkCoordinates(x, y)) {
+                this.imeId[y * la + x] = idImg;
+            }
         }
 
         public void setElementPoint(int x, int y, Point3D px) {
-            setElementID(x, y, idImg);
-            this.coordinate[x][y] = px;
+            if (checkCoordinates(x, y)) {
+                int idx = y * la + x;
+                this.imeId[idx] = idImg;
+                this.coordinate[idx] = px;
+            }
+        }
+
+        public void setUv(int x, int y, double u, double v) {
+            if (checkCoordinates(x, y)) {
+                int idx = y * la + x;
+                this.uMap[idx] = u;
+                this.vMap[idx] = v;
+            }
+        }
+
+        public void setUvR(int x, int y, double u, double v, Representable r) {
+            if (checkCoordinates(x, y)) {
+                int idx = y * la + x;
+                this.uMap[idx] = u;
+                this.vMap[idx] = v;
+                this.rMap[idx] = r;
+            }
         }
 
         public double[][] getuMap() {
-            return uMap;
+            double[][] res = new double[la][ha];
+            for (int y = 0; y < ha; y++) {
+                int row = y * la;
+                for (int x = 0; x < la; x++) {
+                    res[x][y] = uMap[row + x];
+                }
+            }
+            return res;
         }
 
-        public void setuMap(double[][] uMap) {
-            this.uMap = uMap;
+        public void setuMap(double[][] uMap2d) {
+            if (uMap2d == null) return;
+            for (int y = 0; y < ha; y++) {
+                int row = y * la;
+                for (int x = 0; x < la && x < uMap2d.length; x++) {
+                    if (uMap2d[x] != null && y < uMap2d[x].length) {
+                        this.uMap[row + x] = uMap2d[x][y];
+                    }
+                }
+            }
         }
 
         public double[][] getvMap() {
-            return vMap;
+            double[][] res = new double[la][ha];
+            for (int y = 0; y < ha; y++) {
+                int row = y * la;
+                for (int x = 0; x < la; x++) {
+                    res[x][y] = vMap[row + x];
+                }
+            }
+            return res;
         }
 
-        public void setvMap(double[][] vMap) {
-            this.vMap = vMap;
+        public void setvMap(double[][] vMap2d) {
+            if (vMap2d == null) return;
+            for (int y = 0; y < ha; y++) {
+                int row = y * la;
+                for (int x = 0; x < la && x < vMap2d.length; x++) {
+                    if (vMap2d[x] != null && y < vMap2d[x].length) {
+                        this.vMap[row + x] = vMap2d[x][y];
+                    }
+                }
+            }
         }
 
         public Representable[][] getrMap() {
-            return rMap;
+            Representable[][] res = new Representable[la][ha];
+            for (int y = 0; y < ha; y++) {
+                int row = y * la;
+                for (int x = 0; x < la; x++) {
+                    res[x][y] = rMap[row + x];
+                }
+            }
+            return res;
         }
 
-        public void setrMap(Representable[][] rMap) {
-            this.rMap = rMap;
+        public void setrMap(Representable[][] rMap2d) {
+            if (rMap2d == null) return;
+            for (int y = 0; y < ha; y++) {
+                int row = y * la;
+                for (int x = 0; x < la && x < rMap2d.length; x++) {
+                    if (rMap2d[x] != null && y < rMap2d[x].length) {
+                        this.rMap[row + x] = rMap2d[x][y];
+                    }
+                }
+            }
         }
 
         protected void setDeep(int x, int y, double d) {
             if (checkCoordinates(x, y)) {
-                this.imeProf[x][y] = (float) d;
+                int idx = y * la + x;
+                this.imeProf[idx] = d;
                 if (toDrawR != null)
-                    setElementRepresentable(x, y, toDrawR);
+                    this.imeRepresentable[idx] = toDrawR;
             }
         }
 
@@ -3487,7 +3221,9 @@ public class ZBufferImpl extends Representable implements ZBuffer {
         }
 
         public void setElementProf(int i, int j, double pr) {
-            this.imeProf[i][j] = pr;
+            if (checkCoordinates(i, j)) {
+                this.imeProf[j * la + i] = pr;
+            }
         }
 
         public void dessine(Point3D p, Color colorAt) {
@@ -3496,37 +3232,19 @@ public class ZBufferImpl extends Representable implements ZBuffer {
 
         public void dessine(Point3D x3d, int c1) {
             try {
-                double[] c = Lumiere.getDoubles(c1);
                 Point ce = camera().coordinatesPoint2D(x3d, that);
                 if (ce == null) {
                     return;
                 }
-                // double prof = -1000;
                 int x = (int) ce.getX();
                 int y = (int) ce.getY();
-                if (x >= 0 & x < la & y >= 0 & y < ha && c[3] == 1.0) {
-                    this.setElementID(x, y, idImg);
-                    this.setElementPoint(x, y, x3d);
-                    this.setElementCouleur(x, y, c1);
-                    // this.setDeep(x, y, prof);
+                if (x >= 0 && x < la && y >= 0 && y < ha) {
+                    int idx = y * la + x;
+                    this.imeId[idx] = idImg;
+                    this.coordinate[idx] = x3d;
+                    this.color[idx] = c1;
                     if (toDrawR != null) {
-                        this.setElementRepresentable(x, y, toDrawR);
-                    }
-                } else if (checkScreen(ce)) {
-                    int elementCouleur = this.getElementCouleur(x, y);
-                    double[] nc = c;
-                    double[] ac = Lumiere.getDoubles(elementCouleur);
-                    double[] b = new double[3];
-                    for (int i = 0; i < 3; i++) {
-                        b[i] = nc[i] * c[3] + (1 - c[3]) * ac[i];
-                    }
-                    int anInt = Lumiere.getInt(b);
-                    this.setElementID(x, y, idImg);
-                    this.setElementPoint(x, y, x3d);
-                    this.setElementCouleur(x, y, anInt);
-                    // this.setDeep(x, y, prof);
-                    if (toDrawR != null) {
-                        this.setElementRepresentable(x, y, toDrawR);
+                        this.imeRepresentable[idx] = toDrawR;
                     }
                 }
             } catch (RuntimeException e) {
@@ -3558,39 +3276,47 @@ public class ZBufferImpl extends Representable implements ZBuffer {
             try {
                 if (x3d == null)
                     return false;
-                // x3d = camera().calculerPointDansRepere(x3d);
-                if (x3d == null)
+                Camera cam = camera();
+                if (cam == null)
                     return false;
-                int cc = c;
-                Point ce = camera().coordinatesPoint2D(x3d, that);
+                double[] zBuf = new double[1];
+                Point ce = cam.projectAndDepth(x3d, that, zBuf);
                 if (ce == null)
                     return false;
                 int x = (int) ce.getX();
                 int y = (int) ce.getY();
-                double deep = camera().distanceCamera(x3d);
-                // Proposed
-                double epsilon = Math.abs(deep) * 1e-4;
-                if (x >= 0 & x < la & y >= 0 & y < ha && (deep >= this.getElementProf(x, y) || this.getElementProf(x, y) == INFINITY.getZ())) {
-                    Point3D n = x3d.getNormale();
-                    // Vérifier : n.eye>0 sinon n = -n Avoir toutes les normales
-                    // dans la même direction par rapport à la caméra.
-                    if (n == null || n.norme() == 0)
-                        n = x3d.moins(camera().getEye());
-                    else if (FORCE_POSITIVE_NORMALS && n.norme1().dot(scene().cameraActive().getEye().norme1()) < 0)
-                        n = n.mult(-1);
-                    if (!scene().lumieres().isEmpty())
-                        cc = scene().lumiereTotaleCouleur(c | 0xff000000, x3d, n);
-                    else
+                if (x < 0 || x >= la || y < 0 || y >= ha)
+                    return false;
+                double deep = -zBuf[0];
+                int idx = y * la + x;
+                double infZ = INFINITY.getZ();
+                if (imeId[idx] != idImg || deep >= imeProf[idx] || imeProf[idx] == infZ) {
+                    int cc = c;
+                    Scene sc = scene();
+                    if (sc != null && !sc.lumieres().isEmpty()) {
+                        Point3D n = x3d.getNormale();
+                        Point3D eye = cam.getEye();
+                        if (n == null) {
+                            n = eye != null ? Point3D.of(x3d.getX() - eye.getX(), x3d.getY() - eye.getY(), x3d.getZ() - eye.getZ()) : Point3D.O0;
+                        } else {
+                            double nx = n.getX(), ny = n.getY(), nz = n.getZ();
+                            if (nx * nx + ny * ny + nz * nz == 0.0) {
+                                n = eye != null ? Point3D.of(x3d.getX() - eye.getX(), x3d.getY() - eye.getY(), x3d.getZ() - eye.getZ()) : Point3D.O0;
+                            } else if (FORCE_POSITIVE_NORMALS && eye != null && (nx * eye.getX() + ny * eye.getY() + nz * eye.getZ()) < 0.0) {
+                                n = Point3D.of(-nx, -ny, -nz);
+                            }
+                        }
+                        cc = sc.lumiereTotaleCouleur(c | 0xff000000, x3d, n);
+                    } else {
                         cc = c | 0xff000000;
-                    this.setElementID(x, y, idImg);
-                    this.setElementCouleur(x, y, cc);
-                    this.setDeep(x, y, deep);
-                    this.setElementPoint(x, y, x3d);
-                    this.setElementProf(x, y, deep);
+                    }
+                    imeId[idx] = idImg;
+                    color[idx] = cc;
+                    imeProf[idx] = deep;
+                    coordinate[idx] = x3d;
                     if (toDrawR != null) {
-                        this.setElementRepresentable(x, y, deep, toDrawR);
-                    } else if (getCurrentRepresentable() != null) {
-                        this.setElementRepresentable(x, y, deep, x3d);
+                        imeRepresentable[idx] = toDrawR;
+                        rMap[idx] = toDrawR;
                     }
                     return true;
                 }

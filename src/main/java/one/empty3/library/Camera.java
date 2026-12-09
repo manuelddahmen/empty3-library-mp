@@ -145,24 +145,21 @@ public class Camera extends CameraBox {
     }
 
     public Point3D calculerPointDansRepere(Point3D p) {
-        Point3D p2 = matrice.getElem().mult(p.moins(getEye()));
-        //Point3D p2 = matrice.getElem().mult(p.moins(eye()).plus(getLookat()))
-        //        .plus(getLookat().moins(p));
-        p2 = p2.mult(scale.getElem() != null ? scale.getElem() : 1.0);
+        if (p == null) {
+            return null;
+        }
+        Point3D e = eye.getElem();
+        Matrix33 m = matrice.getElem();
+        double dx = p.getX() - e.getX();
+        double dy = p.getY() - e.getY();
+        double dz = p.getZ() - e.getZ();
+        Double scObj = scale.getElem();
+        double sc = scObj != null ? scObj : 1.0;
+        double cx = (m.get(0, 0) * dx + m.get(0, 1) * dy + m.get(0, 2) * dz) * sc;
+        double cy = (m.get(1, 0) * dx + m.get(1, 1) * dy + m.get(1, 2) * dz) * sc;
+        double cz = (m.get(2, 0) * dx + m.get(2, 1) * dy + m.get(2, 2) * dz) * sc;
+        Point3D p2 = Point3D.of(cx, cy, cz);
         p2.texture(p.texture());
-        return p2;
-    }
-    public double []  calculerPointDansRepereDoubles(double [] p) {
-        double [] res = new double[3 ];
-        for(int i=0; i<3; i++) {
-            for (int j = 0; j < 3; j++) {
-                res[i] += matrice.getElem().get(i, j) * p[j];
-            }
-        }
-        double[] p2 = new double[3];
-        for (int i = 0; i < 3; i++) {
-            p2[i] = (double) p2[i]*scale.getElem();
-        }
         return p2;
     }
 
@@ -301,10 +298,46 @@ public class Camera extends CameraBox {
             case PERSPECTIVE_ISOMETRIQUE:
                 return coordinatesPointScreenIso(calculerPointDansAxesIso(p), impl.getCube(), impl.la(), impl.ha());
             case PERSPECTIVE_POINTDEFUITE:
-                return coordinatesPointScreenPerspective(calculerPointDansRepere(p), impl.la(), impl.ha());
+                return projectAndDepth(p, impl, null);
             default:
                 throw new UnsupportedOperationException("Type de perspective non reconnu");
         }
+    }
+
+    public Point projectAndDepth(Point3D p, ZBuffer impl, double[] outCamZ) {
+        if (p == null) {
+            return null;
+        }
+        if (type == PERSPECTIVE_POINTDEFUITE) {
+            Point3D e = eye.getElem();
+            Matrix33 m = matrice.getElem();
+            double dx = p.getX() - e.getX();
+            double dy = p.getY() - e.getY();
+            double dz = p.getZ() - e.getZ();
+            Double scObj = scale.getElem();
+            double sc = scObj != null ? scObj : 1.0;
+            double camZ = (m.get(2, 0) * dx + m.get(2, 1) * dy + m.get(2, 2) * dz) * sc;
+            if (outCamZ != null) {
+                outCamZ[0] = camZ;
+            }
+            if (camZ <= 0) {
+                return null;
+            }
+            double camX = (m.get(0, 0) * dx + m.get(0, 1) * dy + m.get(0, 2) * dz) * sc;
+            double camY = (m.get(1, 0) * dx + m.get(1, 1) * dy + m.get(1, 2) * dz) * sc;
+            double invCamZ = 1.0 / camZ;
+            int la = impl.la();
+            int ha = impl.ha();
+            double x = camX * invCamZ / Math.tan(getAngleX()) * la / 2.0;
+            double y = -camY * invCamZ / Math.tan(getAngleY()) * ha / 2.0;
+            return new Point(
+                    (int) (x + (double) la / 2),
+                    (int) (-y + (double) ha / 2));
+        }
+        if (outCamZ != null) {
+            outCamZ[0] = -distanceCamera(p);
+        }
+        return coordinatesPoint2D(p, impl);
     }
 
     private Point3D calculerPointDansAxesIso(Point3D p) {
@@ -315,12 +348,17 @@ public class Camera extends CameraBox {
         if (x3d == null) {
             return Double.NEGATIVE_INFINITY;
         }
-        return switch (type) {
-            case PERSPECTIVE_ISOMETRIQUE -> -calculerPointDansRepere(x3d).getZ();
-            case PERSPECTIVE_POINTDEFUITE -> -calculerPointDansRepere(x3d).getZ();
-            default -> throw new UnsupportedOperationException("Type de perspective non reconnu");
-        };
-
+        if (type != PERSPECTIVE_ISOMETRIQUE && type != PERSPECTIVE_POINTDEFUITE) {
+            throw new UnsupportedOperationException("Type de perspective non reconnu");
+        }
+        Point3D e = eye.getElem();
+        Matrix33 m = matrice.getElem();
+        double dx = x3d.getX() - e.getX();
+        double dy = x3d.getY() - e.getY();
+        double dz = x3d.getZ() - e.getZ();
+        Double scObj = scale.getElem();
+        double sc = scObj != null ? scObj : 1.0;
+        return -(m.get(2, 0) * dx + m.get(2, 1) * dy + m.get(2, 2) * dz) * sc;
     }
 
     public double distanceCamera(double x, double y, double z) {

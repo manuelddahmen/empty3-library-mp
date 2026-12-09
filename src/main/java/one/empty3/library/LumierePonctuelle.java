@@ -65,34 +65,56 @@ public class LumierePonctuelle extends Lumiere {
 
     @Override
     public int getCouleur(int base, Point3D p, Point3D n) {
-        if (n == null)
+        if (n == null || p == null)
             return base;
-        //double x = Math.asin(p.moins(position.getElem()).norme1().dot(n.norme1())) / 2 / Math.PI;
-        Point3D l = p.moins(position.getElem()).norme1();
+        Point3D pos = position.getElem();
+        if (pos == null)
+            return base;
 
-        Double dot = l.dot(n.norme1());
+        double lx = p.getX() - pos.getX();
+        double ly = p.getY() - pos.getY();
+        double lz = p.getZ() - pos.getZ();
+        double lNorm = Math.sqrt(lx * lx + ly * ly + lz * lz);
+
+        double nx = n.getX();
+        double ny = n.getY();
+        double nz = n.getZ();
+        double nNorm = Math.sqrt(nx * nx + ny * ny + nz * nz);
+
+        double dot = (lNorm > 0.0 && nNorm > 0.0)
+                ? (lx * nx + ly * ny + lz * nz) / (lNorm * nNorm)
+                : 0.0;
         double angle = Math.cos(dot);
+        double oneMinusAngle = 1.0 - angle;
 
+        double cR = ((base >> 16) & 0xFF) / 255.0;
+        double cG = ((base >> 8) & 0xFF) / 255.0;
+        double cB = (base & 0xFF) / 255.0;
 
-        double[] couleurObjet = getDoubles(base);
-        double[] res = new double[3];
-        double[] Lsa = getRgb(Ls);
-        double[] Laa = getRgb(La);
-        for (int i = 0; i < 3; i++) {
-            double x = (1 - angle) * couleurObjet[i]
-                    + (angle) * Lsa[i];
-            res[i] = Math.exp(-x * x * 2);
+        double lsR = Ls.getRed() / 255.0f;
+        double lsG = Ls.getGreen() / 255.0f;
+        double lsB = Ls.getBlue() / 255.0f;
 
-            if (res[i] < minThreshold) {
-                res[i] = minThreshold;
-                res[i] = couleurObjet[i];
-            }
-            if (res[i] > maxThreshold) {
-                res[i] = Lsa[i];
-            }
+        double rRes = computeChannel(oneMinusAngle, angle, cR, lsR);
+        double gRes = computeChannel(oneMinusAngle, angle, cG, lsG);
+        double bRes = computeChannel(oneMinusAngle, angle, cB, lsB);
 
+        int ir = Math.max(0, Math.min(255, (int) (rRes * 255.0)));
+        int ig = Math.max(0, Math.min(255, (int) (gRes * 255.0)));
+        int ib = Math.max(0, Math.min(255, (int) (bRes * 255.0)));
+        return 0xFF000000 | (ir << 16) | (ig << 8) | ib;
+    }
+
+    private double computeChannel(double oneMinusAngle, double angle, double objC, double lsC) {
+        double x = oneMinusAngle * objC + angle * lsC;
+        double res = Math.exp(-x * x * 2.0);
+        if (res < minThreshold) {
+            res = objC;
         }
-        return getInt(res);
+        if (res > maxThreshold) {
+            res = lsC;
+        }
+        return res;
     }
 
     public void intensite(int r0) {

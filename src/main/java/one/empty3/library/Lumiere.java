@@ -60,13 +60,27 @@ public abstract class Lumiere extends Representable {
         return r<<16 | g<<8 | b;
     }
 
+    public static int getIntFromFloats(float r, float g, float b) {
+        int ir = Math.max(0, Math.min(255, (int) (r * 255.0)));
+        int ig = Math.max(0, Math.min(255, (int) (g * 255.0)));
+        int ib = Math.max(0, Math.min(255, (int) (b * 255.0)));
+        return 0xFF000000 | (ir << 16) | (ig << 8) | ib;
+    }
+
+    public static int getIntFromFloats(float r, float g, float b, float a) {
+        return getIntFromFloats(r, g, b);
+    }
+
     public static int getIntFromFloats(float... kd) {
-        return getInt(new double[]{kd[0], kd[1], kd[2]});
+        return getIntFromFloats(kd[0], kd[1], kd[2]);
     }
 
     public static float[] getFloatFromColorInt(int c) {
-        double[] c1 = Lumiere.getDoubles(c);
-        return new float[] {(float) c1[0], (float) c1[1], (float) c1[2]};
+        return new float[]{
+                ((c >> 16) & 0xFF) / 255.0f,
+                ((c >> 8) & 0xFF) / 255.0f,
+                (c & 0xFF) / 255.0f
+        };
     }
 
     public abstract int getCouleur(int base, Point3D p, Point3D n);

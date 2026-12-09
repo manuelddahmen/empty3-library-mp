@@ -237,17 +237,16 @@ public class Matrix33 extends Representable {
     }
 
     public Point3D rotation(Point3D p) {
-        Point3D pa = new Point3D();
-        if (p != null) {
-            for (int i = 0; i < 3; i++) {
-                double d0 = 0;
-                for (int j = 0; j < 3; j++) {
-                    d0 += this.get(i, j) * p.get(j);
-                }
-                pa.set(i, d0);
-            }
-            return pa;
-        } else return Point3D.O0;
+        if (p == null) {
+            return Point3D.O0;
+        }
+        double px = p.getX();
+        double py = p.getY();
+        double pz = p.getZ();
+        double rx = get(0, 0) * px + get(0, 1) * py + get(0, 2) * pz;
+        double ry = get(1, 0) * px + get(1, 1) * py + get(1, 2) * pz;
+        double rz = get(2, 0) * px + get(2, 1) * py + get(2, 2) * pz;
+        return Point3D.of(rx, ry, rz);
     }
 
     public void set(int i, int j, double d0) {

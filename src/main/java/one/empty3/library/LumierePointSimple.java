@@ -56,15 +56,22 @@ public class LumierePointSimple extends LumierePoint {
 
     @Override
     public int getCouleur(int base, Point3D p, Point3D n) {
-//        if (p != null && n != null) {
-        double angle = n.norme1().prodScalaire(p.moins(point).norme1()) * intensite;
-        if (angle < 0.0)
-            return baseBlack;
-        else
+        if (p == null || n == null || point == null) {
             return base;
-//        } else {
-//            return base;
-//        }
+        }
+        double nx = n.getX();
+        double ny = n.getY();
+        double nz = n.getZ();
+        double dx = p.getX() - point.getX();
+        double dy = p.getY() - point.getY();
+        double dz = p.getZ() - point.getZ();
+        double nLenSq = nx * nx + ny * ny + nz * nz;
+        double dLenSq = dx * dx + dy * dy + dz * dz;
+        if (nLenSq == 0.0 || dLenSq == 0.0) {
+            return base;
+        }
+        double angle = (nx * dx + ny * dy + nz * dz) * intensite;
+        return angle < 0.0 ? baseBlack : base;
     }
 
     public int getCouleur(Point3D p) {
