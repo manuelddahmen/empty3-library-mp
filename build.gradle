@@ -37,8 +37,8 @@ plugins {
     id("org.sonatype.gradle.plugins.scan") version( "3.1.3")
 }
 def JAVA_VERSION = 25
-def versionName = "2026.12.09"
-def moduleName = 'empty3_library_mp'
+def versionName = "2026.12.11"
+def moduleName = "empty3_library_mp"
 
 kotlin {
     jvmToolchain(JAVA_VERSION)
@@ -442,17 +442,16 @@ signing {
 
 
 dependencies {
-    // Netty constraints to force version
+    implementation platform('io.netty:netty-bom:4.2.22.Final')
+    implementation platform('com.fasterxml.jackson:jackson-bom:2.22.4')
+
     constraints {
-        implementation("io.netty:netty-parent:4.1.138.Final")
-        implementation('io.netty:netty-codec-http:4.2.20.Final')
-        implementation('com.fasterxml.jackson.core:jackson-core:2.22.3')
-        implementation('io.grpc:grpc-netty-shaded:1.75.0')
-        implementation('com.google.protobuf:protobuf-java:4.28.2')
-        implementation('commons-codec:commons-codec:1.23.0')
-        implementation('io.opentelemetry:opentelemetry-api:1.67.0')
-        implementation('com.google.guava:guava:33.3.1-jre:33.8.0-android')
-        implementation('io.opentelemetry:opentelemetry-api:1.67.0')
+        implementation 'com.google.guava:guava:33.8.0-jre'
+        implementation 'commons-codec:commons-codec:1.23.0'
+        implementation 'org.conscrypt:conscrypt-openjdk-uber:2.10.0'
+        implementation 'org.apache.httpcomponents.core5:httpcore5:5.4.3'
+        implementation 'org.apache.httpcomponents.core5:httpcore5-h2:5.4.3'
+        implementation 'io.grpc:grpc-netty-shaded:1.75.0'
     }
 
     // https://mvnrepository.com/artifact/org.slf4j/log4j-over-slf4j
