@@ -658,6 +658,9 @@ public class AlgebraicTree extends Tree {
     }
 
     public boolean addPower(TreeNode t, String values) throws AlgebraicFormulaSyntaxException {
+        if (values == null || values.isEmpty() || values.charAt(0) == '-') {
+            return false;
+        }
         int countTerms = 0;
 
         TreeNode t2;
@@ -706,25 +709,31 @@ public class AlgebraicTree extends Tree {
 
                 if (subsubstring.length() > 0) {
                     t2 = new TreeNode(this, t, new Object[]{subsubstring}, new PowerTreeNodeType(oldExpSign));
-                    if (subsubstring.charAt(0) == '-') {
-                        subsubstring = subsubstring.substring(1);
+                    if (subsubstring.charAt(0) == '-' && subsubstring.length() > 1) {
+                        String inner = subsubstring.substring(1);
                         SignTreeNodeType signTreeNodeType = new SignTreeNodeType(-1.0);
-                        signTreeNodeType.instantiate(new Object[]{subsubstring});
+                        signTreeNodeType.instantiate(new Object[]{inner});
 
-                        t2 = new TreeNode(this, t2, new Object[]{subsubstring}, signTreeNodeType);
-                    }
-                    /*if (subsubstring.length() > 0 && !add(t2, subsubstring)) {
-                        return false;
-                    } else {
+                        TreeNode tSign = new TreeNode(this, t2, new Object[]{inner}, signTreeNodeType);
+                        if (!add(tSign, inner)) {
+                            return false;
+                        }
+                        t2.getChildren().add(tSign);
                         t.getChildren().add(t2);
                         countTerms++;
-                    }
-*/
-                    if (!add(t2, subsubstring)) {
-                        return false;
-                    } else {
+                    } else if (subsubstring.charAt(0) == '+' && subsubstring.length() > 1) {
+                        if (!add(t2, subsubstring.substring(1))) {
+                            return false;
+                        }
                         t.getChildren().add(t2);
                         countTerms++;
+                    } else {
+                        if (!add(t2, subsubstring)) {
+                            return false;
+                        } else {
+                            t.getChildren().add(t2);
+                            countTerms++;
+                        }
                     }
                 }
 
@@ -791,18 +800,31 @@ public class AlgebraicTree extends Tree {
 
                 if (subsubstring.length() > 0) {
                     t2 = new TreeNode(this, t, new Object[]{subsubstring}, new FactorTreeNodeType(oldFactorSign));
-                    if (subsubstring.charAt(0) == '-') {
-                        subsubstring = subsubstring.substring(1);
+                    if (subsubstring.charAt(0) == '-' && subsubstring.length() > 1) {
+                        String inner = subsubstring.substring(1);
                         SignTreeNodeType signTreeNodeType = new SignTreeNodeType(-1.0);
-                        signTreeNodeType.instantiate(new Object[]{subsubstring});
+                        signTreeNodeType.instantiate(new Object[]{inner});
 
-                        t2 = new TreeNode(this, t2, new Object[]{subsubstring}, signTreeNodeType);
-                    }
-                    if (!add(t2, subsubstring)) {
-                        return false;
-                    } else {
+                        TreeNode tSign = new TreeNode(this, t2, new Object[]{inner}, signTreeNodeType);
+                        if (!add(tSign, inner)) {
+                            return false;
+                        }
+                        t2.getChildren().add(tSign);
                         t.getChildren().add(t2);
                         countTerms++;
+                    } else if (subsubstring.charAt(0) == '+' && subsubstring.length() > 1) {
+                        if (!add(t2, subsubstring.substring(1))) {
+                            return false;
+                        }
+                        t.getChildren().add(t2);
+                        countTerms++;
+                    } else {
+                        if (!add(t2, subsubstring)) {
+                            return false;
+                        } else {
+                            t.getChildren().add(t2);
+                            countTerms++;
+                        }
                     }
                 }
 
@@ -1050,7 +1072,22 @@ public class AlgebraicTree extends Tree {
                             isMath = false;
                         }
                     } catch (NoSuchMethodException e2) {
-                        isMath = false;
+                        if (fParamString.trim().isEmpty()) {
+                            try {
+                                Math.class.getMethod(fName);
+                            } catch (NoSuchMethodException e0) {
+                                try {
+                                    java.lang.reflect.Field f = Math.class.getField(fName.toUpperCase());
+                                    isMath = (f.getType() == double.class);
+                                } catch (NoSuchFieldException ef) {
+                                    isMath = false;
+                                }
+                            }
+                        } else if ("ln".equalsIgnoreCase(fName)) {
+                            isMath = true;
+                        } else {
+                            isMath = false;
+                        }
                     }
                 }
 

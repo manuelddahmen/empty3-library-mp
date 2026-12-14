@@ -607,6 +607,7 @@ public class TreeNode {
                 eval = evalRes.setElem(0.0);
             }
             if (eval.getDim() == 1) {
+                evalRes = new StructureMatrix<>(1, Double.class);
                 for (int i = 0; i < eval.data1d.size(); i++) {
                     evalRes.setElem(eval.getElem(i) * s1, i);
                 }

@@ -47,7 +47,18 @@ public class TreeNodeVariable extends TreeNode {
 
     @Override
     public StructureMatrix<Double> eval() {
+        if (type instanceof VariableTreeNodeType) {
+            return type.eval();
+        }
         StructureMatrix<Double> res = new StructureMatrix<>(0, Double.class);
-        return res.setElem((Double) ((Map) objects[1]).get(objects[0]));
+        String varName = (objects != null && objects.length > 0 && objects[0] instanceof String) ? (String) objects[0] : expressionString;
+        Double val = null;
+        if (objects != null && objects.length > 1 && objects[1] instanceof Map) {
+            val = (Double) ((Map<?, ?>) objects[1]).get(varName);
+        }
+        if (val == null) {
+            val = VariableTreeNodeType.getBuiltInConstant(varName);
+        }
+        return res.setElem(val);
     }
 }

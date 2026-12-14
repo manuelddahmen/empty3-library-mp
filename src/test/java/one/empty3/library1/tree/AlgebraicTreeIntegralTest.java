@@ -88,4 +88,93 @@ public class AlgebraicTreeIntegralTest {
         double val = anti.eval().getElem();
         assertEquals(9.0, val, EPSILON); // (3^3)/3 = 9.0
     }
+
+    @Test
+    public void testBuiltInConstantsEAndPi() throws Exception {
+        AlgebraicTree eTree = new AlgebraicTree("e");
+        eTree.construct();
+        assertEquals(Math.E, eTree.eval().getElem(), 1e-12);
+
+        AlgebraicTree bigETree = new AlgebraicTree("E");
+        bigETree.construct();
+        assertEquals(Math.E, bigETree.eval().getElem(), 1e-12);
+
+        AlgebraicTree piTree = new AlgebraicTree("pi");
+        piTree.construct();
+        assertEquals(Math.PI, piTree.eval().getElem(), 1e-12);
+
+        AlgebraicTree bigPiTree = new AlgebraicTree("PI");
+        bigPiTree.construct();
+        assertEquals(Math.PI, bigPiTree.eval().getElem(), 1e-12);
+
+        AlgebraicTree piCallTree = new AlgebraicTree("PI()");
+        piCallTree.construct();
+        assertEquals(Math.PI, piCallTree.eval().getElem(), 1e-12);
+
+        AlgebraicTree trigPiTree = new AlgebraicTree("sin(PI / 2.0) + cos(pi) + ln(e)");
+        trigPiTree.construct();
+        assertEquals(1.0 - 1.0 + 1.0, trigPiTree.eval().getElem(), 1e-12);
+    }
+
+    @Test
+    public void testNegativeFactorAndPowerEvaluation() throws Exception {
+        AlgebraicTree negProd = new AlgebraicTree("-x * x");
+        negProd.construct();
+        negProd.setParameter("x", 3.0);
+        assertEquals(-9.0, negProd.eval().getElem(), 1e-12);
+
+        AlgebraicTree expNegSq = new AlgebraicTree("exp(-x * x)");
+        expNegSq.construct();
+        expNegSq.setParameter("x", 2.0);
+        assertEquals(Math.exp(-4.0), expNegSq.eval().getElem(), 1e-12);
+        expNegSq.setParameter("x", -10000.0);
+        assertEquals(0.0, expNegSq.eval().getElem(), 1e-12);
+
+        AlgebraicTree powNegExp = new AlgebraicTree("e^(-a*a)");
+        powNegExp.construct();
+        powNegExp.setParameter("a", 2.0);
+        assertEquals(Math.exp(-4.0), powNegExp.eval().getElem(), 1e-12);
+
+        AlgebraicTree negPow = new AlgebraicTree("-x^2");
+        negPow.construct();
+        negPow.setParameter("x", 3.0);
+        assertEquals(-9.0, negPow.eval().getElem(), 1e-12);
+
+        AlgebraicTree parenNegPow = new AlgebraicTree("(-x)^2");
+        parenNegPow.construct();
+        parenNegPow.setParameter("x", 3.0);
+        assertEquals(9.0, parenNegPow.eval().getElem(), 1e-12);
+
+        AlgebraicTree invPow = new AlgebraicTree("x^-2");
+        invPow.construct();
+        invPow.setParameter("x", 2.0);
+        assertEquals(0.25, invPow.eval().getElem(), 1e-12);
+    }
+
+    @Test
+    public void testGaussianIntegralExpWideDomain() throws Exception {
+        AlgebraicTree tree = new AlgebraicTree("integral(exp(-x*x), x, -10000, 10000)");
+        tree.construct();
+        double result = tree.eval().getElem();
+        assertEquals(Math.sqrt(Math.PI), result, 1e-5);
+    }
+
+    @Test
+    public void testGaussianIntegralEConstantWideDomain() throws Exception {
+        AlgebraicTree tree = new AlgebraicTree("integral(e^(-a*a), a, -10000, 10000)");
+        tree.construct();
+        double result = tree.eval().getElem();
+        assertEquals(Math.sqrt(Math.PI), result, 1e-5);
+    }
+
+    @Test
+    public void testBothIntegralArgumentOrders() throws Exception {
+        AlgebraicTree exprFirst = new AlgebraicTree("integral(x ^ 2.0, x, 0.0, 2.0)");
+        exprFirst.construct();
+        assertEquals(8.0 / 3.0, exprFirst.eval().getElem(), EPSILON);
+
+        AlgebraicTree varFirst = new AlgebraicTree("integral(x, x ^ 2.0, 0.0, 2.0)");
+        varFirst.construct();
+        assertEquals(8.0 / 3.0, varFirst.eval().getElem(), EPSILON);
+    }
 }

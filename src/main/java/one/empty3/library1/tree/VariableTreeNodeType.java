@@ -60,48 +60,59 @@ public class VariableTreeNodeType extends TreeNodeType {
         }
     }
 
+    public static Double getBuiltInConstant(String name) {
+        if (name == null) {
+            return null;
+        }
+        return switch (name.trim()) {
+            case "e", "E" -> Math.E;
+            case "pi", "PI" -> Math.PI;
+            default -> null;
+        };
+    }
+
+    public static boolean isBuiltInConstant(String name) {
+        return getBuiltInConstant(name) != null;
+    }
+
     @Override
     public StructureMatrix<Double> eval() {
         StructureMatrix<Double> doubleStructureMatrix = new StructureMatrix<>(0, Double.class);
         try {
-            if (parametersValues != null) {
-                if (parametersValues.get(varName) != null) {
-                    doubleStructureMatrix = new StructureMatrix<>(0, Double.class);
-                    Double d = parametersValues.get(varName);
-                    doubleStructureMatrix.setElem(d);
-                } else if (parametersValuesVecComputed != null && parametersValuesVecComputed.containsKey(varName)) {
-                    doubleStructureMatrix = new StructureMatrix<>(0, Double.class);
-                    StructureMatrix<Double> finalDoubleStructureMatrix = doubleStructureMatrix;
-                    switch (parametersValuesVecComputed.get(varName).getDim()) {
-                        case 0 -> {
-                            double d = parametersValuesVecComputed.get(varName).getElem();
+            Map<String, Double> liveParams = (algebraicTree != null && algebraicTree.getParametersValues() != null)
+                    ? algebraicTree.getParametersValues() : parametersValues;
+            Map<String, StructureMatrix<Double>> liveVecParams = (algebraicTree != null && algebraicTree.getParametersValuesVecComputed() != null)
+                    ? algebraicTree.getParametersValuesVecComputed() : parametersValuesVecComputed;
+
+            if (liveParams != null && liveParams.get(varName) != null) {
+                doubleStructureMatrix = new StructureMatrix<>(0, Double.class);
+                Double d = liveParams.get(varName);
+                doubleStructureMatrix.setElem(d);
+                return doubleStructureMatrix;
+            } else if (liveVecParams != null && liveVecParams.containsKey(varName) && liveVecParams.get(varName) != null) {
+                StructureMatrix<Double> vecVal = liveVecParams.get(varName);
+                switch (vecVal.getDim()) {
+                    case 0 -> {
+                        Double d = vecVal.getElem();
+                        if (d != null) {
                             doubleStructureMatrix = new StructureMatrix<>(0, Double.class);
                             doubleStructureMatrix.setElem(d, 0);
+                            return doubleStructureMatrix;
                         }
-                        case 1 -> {
-                            doubleStructureMatrix = new StructureMatrix<>(1, Double.class);
-                            for (int i = 0; i < parametersValuesVecComputed.get(varName).data1d.size(); i++) {
-                                doubleStructureMatrix.setElem(parametersValuesVecComputed.get(varName).data1d.get(i), i);
-                            }
-                        }
-                    }
-                    return doubleStructureMatrix;
-                }
-            } else if (parametersValuesVecComputed != null && parametersValuesVecComputed.containsKey(varName)) {
-                doubleStructureMatrix = new StructureMatrix<>(0, Double.class);
-                switch (parametersValuesVecComputed.get(varName).getDim()) {
-                    case 0 -> {
-                        double d = parametersValuesVecComputed.get(varName).getElem();
-                        doubleStructureMatrix = new StructureMatrix<>(0, Double.class);
-                        doubleStructureMatrix.setElem(d, 0);
                     }
                     case 1 -> {
                         doubleStructureMatrix = new StructureMatrix<>(1, Double.class);
-                        for (int i = 0; i < parametersValuesVecComputed.get(varName).data1d.size(); i++) {
-                            doubleStructureMatrix.setElem(parametersValuesVecComputed.get(varName).data1d.get(i), i);
+                        for (int i = 0; i < vecVal.data1d.size(); i++) {
+                            doubleStructureMatrix.setElem(vecVal.data1d.get(i), i);
                         }
+                        return doubleStructureMatrix;
                     }
                 }
+            }
+
+            Double builtIn = getBuiltInConstant(varName);
+            if (builtIn != null) {
+                doubleStructureMatrix.setElem(builtIn);
                 return doubleStructureMatrix;
             }
         } catch (RuntimeException ex) {

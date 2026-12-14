@@ -40,7 +40,8 @@ import java.util.function.DoubleUnaryOperator;
 public class QuadratureIntegrator {
 
     public static final double DEFAULT_TOLERANCE = 1e-6;
-    public static final int MAX_RECURSION_DEPTH = 25;
+    public static final int MAX_RECURSION_DEPTH = 35;
+    private static final int INITIAL_SUBINTERVALS = 20;
 
     public static double adaptiveSimpson(AlgebraicTree tree, String variableName, double a, double b) {
         return adaptiveSimpson(tree, variableName, a, b, DEFAULT_TOLERANCE);
@@ -228,12 +229,26 @@ public class QuadratureIntegrator {
     }
 
     public static double integrateFunction(DoubleUnaryOperator f, double a, double b, double tolerance) {
-        double m = (a + b) / 2.0;
-        double fa = f.applyAsDouble(a);
-        double fb = f.applyAsDouble(b);
-        double fm = f.applyAsDouble(m);
-        double whole = simpson(fa, fm, fb, a, b);
-        return adaptiveSimpsonRec(f, a, b, tolerance, fa, fm, fb, whole, 1);
+        if (a == b) {
+            return 0.0;
+        }
+        int n = INITIAL_SUBINTERVALS;
+        double h = (b - a) / n;
+        double subTol = tolerance / n;
+        double total = 0.0;
+        double x0 = a;
+        double f0 = f.applyAsDouble(x0);
+        for (int i = 0; i < n; i++) {
+            double x1 = (i == n - 1) ? b : a + (i + 1) * h;
+            double xm = 0.5 * (x0 + x1);
+            double f1 = f.applyAsDouble(x1);
+            double fm = f.applyAsDouble(xm);
+            double whole = simpson(f0, fm, f1, x0, x1);
+            total += adaptiveSimpsonRec(f, x0, x1, subTol, f0, fm, f1, whole, 1);
+            x0 = x1;
+            f0 = f1;
+        }
+        return total;
     }
 
     private static double simpson(double fa, double fm, double fb, double a, double b) {

@@ -82,4 +82,32 @@ public class ListInstructionsTest {
         assertTrue(li.getCurrentParamsValues().containsKey("res"));
         assertEquals(13.0, li.getCurrentParamsValues().get("res"), EPSILON);
     }
+
+    @Test
+    public void testConstantsAndGaussianIntegralScript() {
+        String script = "func1(x) {\n" +
+                        "    x = x*x\n" +
+                        "    x\n" +
+                        "}\n" +
+                        "e_val = e\n" +
+                        "pi_val = PI\n" +
+                        "gauss = integral(e^(-a*a), a, -10000, 10000)\n" +
+                        "gauss2 = integral(exp(-x*x), x, -10000, 10000)\n" +
+                        "a = func1(2)\n" +
+                        "x = 30\n" +
+                        "d = derivative(x*x, x)>>+2\n" +
+                        "i = integral(2*x, x)>>+2";
+        ListInstructions li = new ListInstructions();
+        li.addInstructions(script);
+        List<String> results = li.runInstructions();
+
+        assertNotNull(results);
+        assertEquals(Math.E, li.getCurrentParamsValues().get("e_val"), 1e-12);
+        assertEquals(Math.PI, li.getCurrentParamsValues().get("pi_val"), 1e-12);
+        assertEquals(Math.sqrt(Math.PI), li.getCurrentParamsValues().get("gauss"), 1e-4);
+        assertEquals(Math.sqrt(Math.PI), li.getCurrentParamsValues().get("gauss2"), 1e-4);
+        assertEquals(4.0, li.getCurrentParamsValues().get("a"), EPSILON);
+        assertEquals(62.0, li.getCurrentParamsValues().get("d"), EPSILON);
+        assertEquals(902.0, li.getCurrentParamsValues().get("i"), EPSILON);
+    }
 }

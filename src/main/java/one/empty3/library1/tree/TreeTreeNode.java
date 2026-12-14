@@ -67,22 +67,39 @@ public class TreeTreeNode extends TreeNode {
             }
 
             if (!call.isEmpty() && isMathMethod) {
-                Method m2 = null;
-                try {
-                    m2 = Math.class.getMethod(call, double.class, double.class);
-                } catch (NoSuchMethodException e) {
-                    // Non 2-arg
-                }
-                if (m2 != null) {
-                    method = m2;
-                } else {
+                if (fParamString.trim().isEmpty()) {
                     try {
-                        method = Math.class.getMethod(call, double.class);
-                    } catch (NoSuchMethodException e1) {
+                        method = Math.class.getMethod(call);
+                    } catch (NoSuchMethodException e0) {
                         try {
-                            method = Math.class.getMethod(call);
-                        } catch (NoSuchMethodException e0) {
+                            Field f = Math.class.getField(call.toUpperCase());
+                            if (f.getType() == double.class) {
+                                field = f;
+                            }
+                        } catch (NoSuchFieldException ef) {
                             // ignore
+                        }
+                    }
+                }
+                if (method == null && field == null) {
+                    String resolvedCall = "ln".equalsIgnoreCase(call) ? "log" : call;
+                    Method m2 = null;
+                    try {
+                        m2 = Math.class.getMethod(resolvedCall, double.class, double.class);
+                    } catch (NoSuchMethodException e) {
+                        // Non 2-arg
+                    }
+                    if (m2 != null) {
+                        method = m2;
+                    } else {
+                        try {
+                            method = Math.class.getMethod(resolvedCall, double.class);
+                        } catch (NoSuchMethodException e1) {
+                            try {
+                                method = Math.class.getMethod(resolvedCall);
+                            } catch (NoSuchMethodException e0) {
+                                // ignore
+                            }
                         }
                     }
                 }
@@ -92,14 +109,18 @@ public class TreeTreeNode extends TreeNode {
             }
 
             int expectedArgs = 1;
-            if (method != null) {
+            if (field != null) {
+                expectedArgs = 0;
+            } else if (method != null) {
                 expectedArgs = method.getParameterCount();
             } else if (functionName != null) {
                 expectedArgs = -1; // dynamique selon la présence de virgules
             }
 
             List<String> argStrs = new ArrayList<>();
-            if (expectedArgs >= 2 || expectedArgs == -1 || fParamString.contains(",") || "integral".equals(functionName) || "derivative".equals(functionName)) {
+            if (expectedArgs == 0 || fParamString.trim().isEmpty()) {
+                // No arguments
+            } else if (expectedArgs >= 2 || expectedArgs == -1 || fParamString.contains(",") || "integral".equals(functionName) || "derivative".equals(functionName)) {
                 argStrs = splitArguments(fParamString);
             } else {
                 argStrs.add(fParamString);
@@ -119,7 +140,7 @@ public class TreeTreeNode extends TreeNode {
                     }
                 }
             }
-            if (argTrees.isEmpty() && tree != null) {
+            if (argTrees.isEmpty() && tree != null && !fParamString.trim().isEmpty() && expectedArgs != 0) {
                 try {
                     String treeFormula = tree.getFormula();
                     if (treeFormula == null || !treeFormula.trim().equals(call)) {
@@ -165,57 +186,107 @@ public class TreeTreeNode extends TreeNode {
         return curr.tree != null ? curr.tree : this.tree;
     }
 
+    private static boolean isSimpleVariableIdentifier(AlgebraicTree tree) {
+        if (tree == null || tree.getFormula() == null) {
+            return false;
+        }
+        String f = tree.getFormula().trim();
+        if (f.isEmpty() || VariableTreeNodeType.isBuiltInConstant(f)) {
+            return false;
+        }
+        if (!Character.isLetter(f.charAt(0))) {
+            return false;
+        }
+        for (int i = 1; i < f.length(); i++) {
+            char c = f.charAt(i);
+            if (!Character.isLetterOrDigit(c) && c != '_') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void syncParameters(AlgebraicTree target, AlgebraicTree mainTree) {
+        if (target == null || mainTree == null || target == mainTree) {
+            return;
+        }
+        if (mainTree.getParametersValues() != null) {
+            target.setParametersValues(mainTree.getParametersValues());
+        }
+        if (mainTree.getParametersValuesVec() != null) {
+            target.setParametersValuesVec(mainTree.getParametersValuesVec());
+        }
+        if (mainTree.getParametersValuesVecComputed() != null) {
+            target.setParametersValuesVecComputed(mainTree.getParametersValuesVecComputed());
+        }
+        if (mainTree.getUserFunctions() != null) {
+            target.setUserFunctions(mainTree.getUserFunctions());
+        }
+    }
+
+    private static class ExprVarPair {
+        final AlgebraicTree expr;
+        final String varName;
+
+        ExprVarPair(AlgebraicTree expr, String varName) {
+            this.expr = expr;
+            this.varName = varName;
+        }
+    }
+
+    private static ExprVarPair resolveExprAndVar(AlgebraicTree arg0, AlgebraicTree arg1) {
+        boolean id0 = isSimpleVariableIdentifier(arg0);
+        boolean id1 = isSimpleVariableIdentifier(arg1);
+        if (id0 && !id1) {
+            return new ExprVarPair(arg1, arg0.getFormula().trim());
+        }
+        return new ExprVarPair(arg0, arg1.getFormula().trim());
+    }
+
     @Override
     public StructureMatrix<Double> eval() throws TreeNodeEvalException, AlgebraicFormulaSyntaxException {
         StructureMatrix<Double> res = new StructureMatrix<>(0, Double.class);
         AlgebraicTree mainTree = getMainAlgebraicTree();
+        for (AlgebraicTree argTree : argTrees) {
+            syncParameters(argTree, mainTree);
+        }
 
         if ("integral".equals(functionName) || "antiderivative".equals(functionName)) {
             if (isTransform() && argTrees.size() >= 2) {
-                AlgebraicTree subTree = argTrees.get(0);
-                String varName = argTrees.get(1).getFormula();
-                AlgebraicTree intTree = subTree.antiderivative(varName);
-                if (mainTree != null) {
-                    intTree.setParametersValues(mainTree.getParametersValues());
-                    intTree.setUserFunctions(mainTree.getUserFunctions());
-                }
+                ExprVarPair pair = resolveExprAndVar(argTrees.get(0), argTrees.get(1));
+                AlgebraicTree intTree = pair.expr.antiderivative(pair.varName);
+                syncParameters(intTree, mainTree);
                 return intTree.eval();
             } else if (argTrees.size() >= 4) {
-                String varName = argTrees.get(0).getFormula();
-                AlgebraicTree subTree = argTrees.get(1);
+                ExprVarPair pair = resolveExprAndVar(argTrees.get(0), argTrees.get(1));
                 double a = argTrees.get(2).eval().getElem();
                 double b = argTrees.get(3).eval().getElem();
-                double result = subTree.integrate(varName, a, b);
+                double result = pair.expr.integrate(pair.varName, a, b);
                 return res.setElem(result);
             }
         } else if ("derivative".equals(functionName)) {
             if (isTransform() && argTrees.size() >= 2) {
-                AlgebraicTree subTree = argTrees.get(0);
-                String varName = argTrees.get(1).getFormula();
-                AlgebraicTree diffTree = subTree.derivative(varName);
-                if (mainTree != null) {
-                    diffTree.setParametersValues(mainTree.getParametersValues());
-                    diffTree.setUserFunctions(mainTree.getUserFunctions());
-                }
+                ExprVarPair pair = resolveExprAndVar(argTrees.get(0), argTrees.get(1));
+                AlgebraicTree diffTree = pair.expr.derivative(pair.varName);
+                syncParameters(diffTree, mainTree);
                 return diffTree.eval();
             } else if (argTrees.size() >= 3) {
-                String varName = argTrees.get(0).getFormula();
-                AlgebraicTree subTree = argTrees.get(1);
+                ExprVarPair pair = resolveExprAndVar(argTrees.get(0), argTrees.get(1));
                 double xVal = argTrees.get(2).eval().getElem();
-                AlgebraicTree diffTree = subTree.derivative(varName);
-                diffTree.setParameter(varName, xVal);
+                AlgebraicTree diffTree = pair.expr.derivative(pair.varName);
+                syncParameters(diffTree, mainTree);
+                diffTree.setParameter(pair.varName, xVal);
                 return diffTree.eval();
             }
         } else if ("integrate2D".equals(functionName)) {
             if (argTrees.size() >= 7) {
-                AlgebraicTree subTree = argTrees.get(0);
-                String varX = argTrees.get(1).getFormula();
+                ExprVarPair pairX = resolveExprAndVar(argTrees.get(0), argTrees.get(1));
                 double ax = argTrees.get(2).eval().getElem();
                 double bx = argTrees.get(3).eval().getElem();
-                String varY = argTrees.get(4).getFormula();
+                String varY = argTrees.get(4).getFormula().trim();
                 double ay = argTrees.get(5).eval().getElem();
                 double by = argTrees.get(6).eval().getElem();
-                double result = subTree.integrate2D(varX, ax, bx, varY, ay, by);
+                double result = pairX.expr.integrate2D(pairX.varName, ax, bx, varY, ay, by);
                 return res.setElem(result);
             }
         }
@@ -237,7 +308,23 @@ public class TreeTreeNode extends TreeNode {
             return res.setElem(r);
         }
 
-        if (argTrees.size() == 1) {
+        if (argTrees.isEmpty()) {
+            double r = 0.0;
+            if (method != null) {
+                try {
+                    r = (Double) method.invoke(Math.class);
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            } else if (field != null) {
+                try {
+                    r = field.getDouble(null);
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            }
+            return res.setElem(r);
+        } else if (argTrees.size() == 1) {
             StructureMatrix<Double> eval = argTrees.get(0).eval();
             if (eval.getDim() == 0) {
                 double r = eval.getElem();
@@ -282,22 +369,6 @@ public class TreeTreeNode extends TreeNode {
                         }
                     } catch (IllegalAccessException | InvocationTargetException e) {
                         e.printStackTrace();
-                    }
-                }
-                return res.setElem(r);
-            } else if (argTrees.size() == 0) {
-                double r = 0.0;
-                if (method != null) {
-                    try {
-                        r = (Double) method.invoke(Math.class);
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                    }
-                } else if (field != null) {
-                    try {
-                        r = field.getDouble(null);
-                    } catch (Exception e) {
-                        // ignore
                     }
                 }
                 return res.setElem(r);
@@ -379,15 +450,14 @@ public class TreeTreeNode extends TreeNode {
 
     @Override
     public String toFormula() {
-        String func = method != null ? method.getName() : (getFunctionName() != null ? getFunctionName() : (objects != null && objects.length > 2 && objects[2] instanceof String ? (String) objects[2] : ""));
+        String func = method != null ? method.getName() : (field != null ? field.getName() : (getFunctionName() != null ? getFunctionName() : (objects != null && objects.length > 2 && objects[2] instanceof String ? (String) objects[2] : "")));
         
         if (isTransform()) {
             String lowerFunc = func != null ? func.toLowerCase() : "";
             if ("derivative".equals(lowerFunc) && argTrees.size() >= 2) {
                 try {
-                    AlgebraicTree subTree = argTrees.get(1);
-                    String varName = argTrees.get(0).getFormula();
-                    AlgebraicTree diffTree = subTree.derivative(varName);
+                    ExprVarPair pair = resolveExprAndVar(argTrees.get(0), argTrees.get(1));
+                    AlgebraicTree diffTree = pair.expr.derivative(pair.varName);
                     if (diffTree != null && diffTree.getRoot() != null) {
                         return diffTree.getRoot().toFormula();
                     }
@@ -396,9 +466,8 @@ public class TreeTreeNode extends TreeNode {
                 }
             } else if (("integral".equals(lowerFunc) || "antiderivative".equals(lowerFunc)) && argTrees.size() >= 2) {
                 try {
-                    AlgebraicTree subTree = argTrees.get(1);
-                    String varName = argTrees.get(0).getFormula();
-                    AlgebraicTree intTree = subTree.antiderivative(varName);
+                    ExprVarPair pair = resolveExprAndVar(argTrees.get(0), argTrees.get(1));
+                    AlgebraicTree intTree = pair.expr.antiderivative(pair.varName);
                     if (intTree != null && intTree.getRoot() != null) {
                         return intTree.getRoot().toFormula();
                     }
