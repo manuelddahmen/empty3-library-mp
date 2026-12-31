@@ -1,4 +1,25 @@
-## Changelog
+# Changelog
+
+## [2026.12.14]
+
+### Added
+- **Multi-module Gradle architecture**: Split monolith into `:empty3-core`, `:empty3-feature`, and `:empty3-apps` with Java 21 LTS target bytecode (`options.release = 21`, Kotlin `jvmTarget = "21"`).
+- **CI & Quality Gates**: Added GitHub Actions workflow (`.github/workflows/ci.yml`) running `./gradlew test jar javadoc publishToMavenLocal`, JaCoCo (`0.8.14`) XML/HTML coverage reporting per subproject, and strict JReleaser `pomchecker` validation (`failOnError = true`).
+- **Automated Hardening & Regression Tests**: Added `Phase3HardeningTest`, `DataModelSecurityTest`, `Phase3FeatureMatrixTest`, and expanded `VisualRegressionAndExportTest` (OBJ/STL export assertions + deterministic 120x120 golden-scene `ZBufferImpl` pixel checks).
+
+### Changed
+- **Core Geometry & Rendering Fixes**: Fixed `Point3D.equals` symmetry and NaN handling, `Point3D.toLongString()` null-texture guard, `Matrix33` constructor defensive copies/validation, lazy `Representable.vectors` initialization and XML cycle guard, `Representable.getVectZ()`, `ITexture.COLOR_ROT_180` transform, `Sphere` vector access/null guard, and `ModelLoaderOBJ` runtime JOGL decoupling.
+- **Image & Matrix Fixes (`empty3-feature`)**: Fixed `M` / `GMatrix` `getComponent`/`setComponent`, `plus`, `tild`, `diagonalSum`, `trace` infinite recursion, `dot`, `op`, and `M3` `columnIn >= 0` bounds check.
+- **Serialization & Logging**: Added `java.io.Serializable` to `ITexture`, `DeformMap`, `GTime`, `Render`, and `StructureMatrixListener`; migrated core/loader/data-model diagnostics to SLF4J and try-with-resources; updated `README.md`, `USER_GUIDE.md`, and `NOTICE`.
+
+### Security
+- **Deserialization Filtering**: Added `Loader.createSceneInputFilter()` (`ObjectInputFilter`) to `Loader.loadBin(File)` and `ModeleIO.charger(Scene, File)`.
+- **XXE, Reflective Instantiation & Zip Slip Hardening**: Enabled `XMLConstants.FEATURE_SECURE_PROCESSING` (disabling external DTDs/entities), enforced `DataModel.resolveAllowedClass(...)` allowlisting, and added cross-platform Zip Slip validation in `DataModel.getEntry(...)`.
+- **Removed Library `System.exit` Calls**: Replaced JVM-terminating calls in `StringAnalyzer2`, `Distance`, `GradientFilter`, and `Main2` with explicit exceptions (`IllegalArgumentException` / `IOException`).
+
+---
+
+## Historical Commit Log
 
 f36d4df Version 2026.11.1
 b9d3e92 Version 2026.11.1

@@ -1,5 +1,0 @@
-language: java
-sudo: false
-jdk: openjdk10
- - mvn install -Dgpg.skip=true
- 
