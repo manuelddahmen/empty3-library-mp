@@ -6,15 +6,31 @@
 
 ---
 
-## Modules
+## Architecture: 1 Monolithic Module → 3 Focused Modules
 
-The Gradle build defines three published modules under group `one.empty3` (version `2026.12.14`):
+Previously, all rendering code, image-processing pipelines, desktop Swing/JOGL utilities, and Google Cloud/Firebase sample apps lived in a single artifact. That forced any consumer of the 3D engine to pull in heavy transitive dependencies (JOGL, Google Cloud SDK, Firebase Admin, Netty, gRPC, MiGLayout).
 
-| Module | Artifact | Purpose |
-| :--- | :--- | :--- |
-| `:empty3-core` | `one.empty3:empty3-core` | Core 3D geometry (`Point3D`, `Matrix33`, `Representable`, `Scene`, `Camera`), parametric curves & surfaces, `ZBufferImpl` software rasterizer, OBJ/STL import & export, and `AlgebraicTree` math parser. |
-| `:empty3-feature` | `one.empty3:empty3-feature` | 2D image matrices (`PixM`, `M`, `M3`, `GMatrix`), filters, gradient/edge extraction, polygon rasterization, and feature classifiers. |
-| `:empty3-apps` | `one.empty3:empty3-apps` | Sample applications, interactive 3D pose/mesh demos, JOGL integrations, and Cloud/FaceDetect tools. |
+Starting with **`2027.1.1`**, the codebase is split into **three Gradle & JPMS subprojects** under group `one.empty3`:
+
+```text
+empty3-core  (no JOGL runtime requirement, no Google Cloud/Firebase)
+   ▲
+   ├── empty3-feature  (depends on empty3-core; adds 2D image matrices & filters)
+   │
+   └── empty3-apps     (depends on empty3-core + empty3-feature; adds JOGL, Cloud, Swing/UI demos)
+```
+
+| Module | Artifact | JPMS Module | Purpose |
+| :--- | :--- | :--- | :--- |
+| `:empty3-core` | `one.empty3:empty3-core:2027.1.1` | `empty3.core` | Core 3D geometry (`Point3D`, `Matrix33`, `Representable`, `Scene`, `Camera`), parametric curves & surfaces, `ZBufferImpl` software rasterizer, OBJ/STL import & export, `AlgebraicTree` math parser, and `DataModel`/`Loader` persistence. |
+| `:empty3-feature` | `one.empty3:empty3-feature:2027.1.1` | `empty3.feature` | 2D image matrices (`PixM`, `M`, `M3`, `GMatrix`), filters, gradient/edge extraction, polygon rasterization (`PolygonRasterizer`), growth/L-systems, and feature classifiers. |
+| `:empty3-apps` | `one.empty3:empty3-apps:2027.1.1` | `empty3.apps` | Sample applications, interactive 3D pose/mesh demos, JOGL integrations, and Cloud/FaceDetect tools. |
+
+### Migrating from Previous Single-Module Releases
+- If you only need 3D modeling, software rendering, OBJ/STL I/O, or `AlgebraicTree`, depend solely on `one.empty3:empty3-core:2027.1.1`.
+- If you also use `PixM`, filters, or image feature extraction, add `one.empty3:empty3-feature:2027.1.1`.
+- If you run the JOGL/Swing/Google Cloud demo applications, depend on `one.empty3:empty3-apps:2027.1.1`.
+- Note for `empty3-apps`: `empty3.core` and `empty3.feature` no longer require JOGL or Google Cloud at runtime; `ModelLoaderOBJ` loads E3 models without JOGL on the classpath, and `FaceDetectApp` initializes GCP `Storage` lazily.
 
 ---
 
@@ -24,9 +40,11 @@ The Gradle build defines three published modules under group `one.empty3` (versi
 
 ```groovy
 dependencies {
-    implementation 'one.empty3:empty3-core:2026.12.14'
+    implementation 'one.empty3:empty3-core:2027.1.1'
     // Optional image feature extraction & filtering:
-    implementation 'one.empty3:empty3-feature:2026.12.14'
+    implementation 'one.empty3:empty3-feature:2027.1.1'
+    // Optional demo applications, JOGL, and Google Cloud integrations:
+    // implementation 'one.empty3:empty3-apps:2027.1.1'
 }
 ```
 
@@ -36,7 +54,7 @@ dependencies {
 <dependency>
     <groupId>one.empty3</groupId>
     <artifactId>empty3-core</artifactId>
-    <version>2026.12.14</version>
+    <version>2027.1.1</version>
 </dependency>
 ```
 
@@ -73,11 +91,11 @@ For full walkthroughs (OBJ/STL export, parametric surfaces, `PixM` image process
 
 ---
 
-## Building, Testing, and Running Locally
+## Building, Testing, and Publishing
 
 ### Prerequisites
 - JDK 25 (configured via Gradle Java Toolchain; emits Java 21 bytecode)
-- Gradle Wrapper (`./gradlew` / `.\gradlew.bat`)
+- Gradle Wrapper (`./gradlew` / `gradlew.bat`)
 
 ### Common Commands
 
@@ -90,7 +108,12 @@ For full walkthroughs (OBJ/STL export, parametric surfaces, `PixM` image process
 
 # Publish all three modules to the local Maven repository (~/.m2/repository)
 ./gradlew publishToMavenLocal
+
+# Stage artifacts for Maven Central and validate JReleaser configuration
+./gradlew check publish jreleaserConfig
 ```
+
+On Windows, [release.bat](release.bat) automates `clean`, `check publish`, `jreleaserConfig`, and `jreleaserDeploy` to publish all three modules to Maven Central (`central.sonatype.com`).
 
 ### Included Application Tasks
 
@@ -104,11 +127,15 @@ For full walkthroughs (OBJ/STL export, parametric surfaces, `PixM` image process
 
 ---
 
-## Security & Operations Notes
+## Key Improvements in 2027.1.1
 
-- **XML & Archive Loading**: [`DataModel`](empty3-core/src/main/java/one/empty3/gui/DataModel.java) enforces `XMLConstants.FEATURE_SECURE_PROCESSING` (disabling external DTDs/entities to prevent XXE), restricts reflective class loading to an explicit allowlist, and guards ZIP entry extraction against path traversal (Zip Slip).
-- **Binary Deserialization**: [`Loader`](empty3-core/src/main/java/one/empty3/library/core/script/Loader.java) and [`ModeleIO`](empty3-core/src/main/java/one/empty3/library/core/script/ModeleIO.java) apply `Loader.createSceneInputFilter()` (`ObjectInputFilter`) when reading serialized `.bmoo`/`.bmood`/`.bin` scenes.
-- **Logging**: Library classes log through SLF4J (`org.slf4j.Logger`); supply an SLF4J binding such as `slf4j-simple` or `logback-classic` at runtime in your application.
+- **Modularization & Layering**: Clean split into `empty3-core`, `empty3-feature`, and `empty3-apps` with explicit `module-info.java` descriptors and decoupled animation/rasterizer helpers (`Move`, `MoveCollection`, `Path`, `PolygonRasterizer`).
+- **Geometry, Matrix & Serialization Fixes**: Symmetric `NaN`-safe `Point3D.equals`, null-safe `Point3D.toLongString()`, defensive `Matrix33` constructors, lazy `Representable.vectors` initialization with XML cycle guard, `ITexture.COLOR_ROT_180` fix, `M`/`GMatrix`/`M3` matrix fixes, and `Serializable` support across `ITexture`, `DeformMap`, `GTime`, `Render`, and `StructureMatrixListener`.
+- **Security & Reliability Hardening**:
+  - [`DataModel`](empty3-core/src/main/java/one/empty3/gui/DataModel.java): Enables `XMLConstants.FEATURE_SECURE_PROCESSING` (disabling external DTDs/entities to block XXE), enforces a reflective class allowlist (`resolveAllowedClass`), and prevents cross-platform Zip Slip traversal in `getEntry`.
+  - [`Loader`](empty3-core/src/main/java/one/empty3/library/core/script/Loader.java) & [`ModeleIO`](empty3-core/src/main/java/one/empty3/library/core/script/ModeleIO.java): Apply `Loader.createSceneInputFilter()` (`ObjectInputFilter`) when deserializing `.bmoo`/`.bmood`/`.bin` scenes.
+  - **No `System.exit` in library code**: Replaced JVM-terminating calls in `StringAnalyzer2`, `Distance`, `GradientFilter`, and `Main2` with explicit exceptions; migrated core diagnostics to SLF4J (`org.slf4j.Logger`).
+- **CI, Coverage & Packaging**: GitHub Actions CI workflow ([.github/workflows/ci.yml](.github/workflows/ci.yml)), JaCoCo (`0.8.14`) XML/HTML reports, strict JReleaser `pomchecker` (`failOnError = true`), and cleaned [NOTICE](NOTICE) packaged into every module's `META-INF/NOTICE`.
 
 ---
 

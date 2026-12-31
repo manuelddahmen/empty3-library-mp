@@ -1,20 +1,28 @@
 # Changelog
 
-## [2026.12.14]
+## [2027.1.1]
+
+### Breaking / Architectural Changes (1 Module → 3 Modules)
+- **Split monolithic project into three Gradle & JPMS modules** under `one.empty3` (`2027.1.1`):
+  - **`empty3-core`** (`module empty3.core`): Core 3D geometry, parametric curves/surfaces, `ZBufferImpl` software rasterizer, OBJ/STL import & export, `AlgebraicTree`, and scene persistence (`Loader`, `ModeleIO`, `DataModel`), without runtime JOGL or Google Cloud dependencies.
+  - **`empty3-feature`** (`module empty3.feature`): 2D image matrices (`PixM`, `M`, `M3`, `GMatrix`), filters, gradient/edge extraction, polygon rasterization (`PolygonRasterizer`), and neural/feature classifiers (depends on `empty3-core`).
+  - **`empty3-apps`** (`module empty3.apps`): Interactive demos, JOGL integrations, and Google Cloud/Firebase/FaceDetect apps (depends on `empty3-core` and `empty3-feature`), isolating heavy app-only BOMs and transitive dependencies away from library consumers.
+- **Layering & decoupling**: Moved animation helpers (`Move`, `MoveCollection`, `Path`) into `empty3-core`, extracted `PolygonRasterizer` into `empty3-feature`, deferred GCP `Storage` initialization in `FaceDetectApp`, and decoupled `ModelLoaderOBJ.LoadModelE3` from runtime JOGL presence.
 
 ### Added
-- **Multi-module Gradle architecture**: Split monolith into `:empty3-core`, `:empty3-feature`, and `:empty3-apps` with Java 21 LTS target bytecode (`options.release = 21`, Kotlin `jvmTarget = "21"`).
-- **CI & Quality Gates**: Added GitHub Actions workflow (`.github/workflows/ci.yml`) running `./gradlew test jar javadoc publishToMavenLocal`, JaCoCo (`0.8.14`) XML/HTML coverage reporting per subproject, and strict JReleaser `pomchecker` validation (`failOnError = true`).
-- **Automated Hardening & Regression Tests**: Added `Phase3HardeningTest`, `DataModelSecurityTest`, `Phase3FeatureMatrixTest`, and expanded `VisualRegressionAndExportTest` (OBJ/STL export assertions + deterministic 120x120 golden-scene `ZBufferImpl` pixel checks).
+- **Build & Target Platform**: Configured JDK 25 toolchain emitting Java 21 LTS bytecode (`options.release = 21`, Kotlin `jvmTarget = "21"`, Kotlin `2.4.10`) and Gradle `9.9.x` wrapper.
+- **CI, Coverage & Release Tooling**: Added GitHub Actions workflow (`.github/workflows/ci.yml`) running `./gradlew test jar javadoc publishToMavenLocal` with test and JaCoCo (`0.8.14`) report artifacts; enabled strict JReleaser `pomchecker` (`failOnError = true`), resolved optional `signing.publicKey`, removed stale hardcoded `deploymentId`, fixed `empty3-apps/build.gradle` BOM/constraint typos (`libraries-bom:26.39.0`), and hardened `release.bat` (`gradlew.bat`, fail-fast `|| exit /b 1`, `jreleaserDeploy`) to stage and deploy all 3 modules to Maven Central.
+- **Automated Hardening & Regression Tests**: Added `LayeringDecouplingTest`, `Phase3HardeningTest`, `DataModelSecurityTest`, `Phase3FeatureMatrixTest`, `PolygonRasterizerTest`, `FaceDetectAppTest`, and expanded `VisualRegressionAndExportTest` (OBJ/STL export assertions and deterministic 120x120 golden-scene `ZBufferImpl` pixel comparisons).
 
 ### Changed
-- **Core Geometry & Rendering Fixes**: Fixed `Point3D.equals` symmetry and NaN handling, `Point3D.toLongString()` null-texture guard, `Matrix33` constructor defensive copies/validation, lazy `Representable.vectors` initialization and XML cycle guard, `Representable.getVectZ()`, `ITexture.COLOR_ROT_180` transform, `Sphere` vector access/null guard, and `ModelLoaderOBJ` runtime JOGL decoupling.
-- **Image & Matrix Fixes (`empty3-feature`)**: Fixed `M` / `GMatrix` `getComponent`/`setComponent`, `plus`, `tild`, `diagonalSum`, `trace` infinite recursion, `dot`, `op`, and `M3` `columnIn >= 0` bounds check.
-- **Serialization & Logging**: Added `java.io.Serializable` to `ITexture`, `DeformMap`, `GTime`, `Render`, and `StructureMatrixListener`; migrated core/loader/data-model diagnostics to SLF4J and try-with-resources; updated `README.md`, `USER_GUIDE.md`, and `NOTICE`.
+- **Core Geometry & Rendering Fixes (`empty3-core`)**: Fixed `Point3D.equals` symmetry and NaN handling, `Point3D.toLongString()` null-texture guard, `Matrix33` constructor defensive copies and validation, lazy `Representable.vectors` initialization and XML cycle guard, `Representable.getVectZ()`, `ITexture.COLOR_ROT_180` transform, and `Sphere` vector access/null guard.
+- **Image & Matrix Fixes (`empty3-feature`)**: Fixed `M` and `GMatrix` (`getComponent`/`setComponent`, `plus`, `tild`, `diagonalSum`, `trace` infinite recursion, `dot`, `op`), and `M3` (`columnIn >= 0` bounds check).
+- **Serialization & Logging**: Added `java.io.Serializable` to `ITexture`, `DeformMap`, `GTime`, `Render`, and `StructureMatrixListener`; migrated core/loader/data-model diagnostics to SLF4J and try-with-resources.
+- **Documentation & Licensing**: Rewrote `README.md`, `USER_GUIDE.md`, and `NOTICE` (clean Apache-2.0 attribution and per-module third-party summary packaged into `META-INF/NOTICE`).
 
 ### Security
-- **Deserialization Filtering**: Added `Loader.createSceneInputFilter()` (`ObjectInputFilter`) to `Loader.loadBin(File)` and `ModeleIO.charger(Scene, File)`.
-- **XXE, Reflective Instantiation & Zip Slip Hardening**: Enabled `XMLConstants.FEATURE_SECURE_PROCESSING` (disabling external DTDs/entities), enforced `DataModel.resolveAllowedClass(...)` allowlisting, and added cross-platform Zip Slip validation in `DataModel.getEntry(...)`.
+- **Binary Deserialization Filtering**: Added `Loader.createSceneInputFilter()` (`ObjectInputFilter`) to `Loader.loadBin(File)` and `ModeleIO.charger(Scene, File)`.
+- **XXE, Reflective Instantiation & Zip Slip Hardening**: Enabled `XMLConstants.FEATURE_SECURE_PROCESSING` (disabling external DTDs/entities), enforced `DataModel.resolveAllowedClass(...)` allowlisting, and added cross-platform Zip Slip path validation in `DataModel.getEntry(...)`.
 - **Removed Library `System.exit` Calls**: Replaced JVM-terminating calls in `StringAnalyzer2`, `Distance`, `GradientFilter`, and `Main2` with explicit exceptions (`IllegalArgumentException` / `IOException`).
 
 ---

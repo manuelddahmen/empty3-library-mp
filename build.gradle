@@ -23,8 +23,9 @@
  *  * Created by Manuel D Dahmen 2026
  *  *
  */
-
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
+
 
 plugins {
     id("base")
@@ -36,6 +37,9 @@ plugins {
 def TOOLCHAIN_JAVA_VERSION = 25
 def TARGET_JAVA_VERSION = 21
 def versionName = "2027.1.1"
+
+
+
 
 allprojects {
     group = 'one.empty3'
@@ -284,8 +288,11 @@ jreleaser {
         active = 'ALWAYS'
         armored = true
         mode = 'FILE'
-        passphrase = load.get('signing.passphrase')
-        def publicKeyPath = load.get('signing.publicKey')
+        def signingPassphrase = load.get('signing.passphrase') ?: load.get('signing.password')
+        if (signingPassphrase) {
+            passphrase = signingPassphrase
+        }
+        def publicKeyPath = load.get('signing.publicKey') ?: load.get('signing.keyPath') ?: load.get('signing.publicKeyPath')
         if (publicKeyPath) {
             File pkFile = new File(publicKeyPath as String)
             publicKey = pkFile.isAbsolute() ? publicKeyPath : new File(System.getProperty('user.home'), publicKeyPath).absolutePath
@@ -295,11 +302,13 @@ jreleaser {
             File skFile = new File(secretKeyPath as String)
             secretKey = skFile.isAbsolute() ? secretKeyPath : new File(System.getProperty('user.home'), secretKeyPath).absolutePath
         }
-        publicKey = load.get('signing.keyId')
     }
     release {
         github {
-            token = load.get('release.github.token')
+            def ghToken = load.get('release.github.token')
+            if (ghToken) {
+                token = ghToken
+            }
         }
     }
     project {
@@ -332,8 +341,14 @@ jreleaser {
                     active = 'ALWAYS'
                     url = 'https://central.sonatype.com/api/v1/publisher'
                     gitRootSearch = false
-                    username = propertiesReleaseConfig.get('JRELEASER_MAVENCENTRAL_USERNAME')
-                    password = propertiesReleaseConfig.get('JRELEASER_MAVENCENTRAL_PASSWORD')
+                    def mcUsername = propertiesReleaseConfig.get('JRELEASER_MAVENCENTRAL_USERNAME') ?: load.get('mavenCentralUsername')
+                    def mcPassword = propertiesReleaseConfig.get('JRELEASER_MAVENCENTRAL_PASSWORD') ?: load.get('mavenCentralPassword')
+                    if (mcUsername) {
+                        username = mcUsername
+                    }
+                    if (mcPassword) {
+                        password = mcPassword
+                    }
                     authorization = 'BASIC'
                     stagingRepository('build/staging-deploy')
                     connectTimeout = 20
