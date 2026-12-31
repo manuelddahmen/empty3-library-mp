@@ -27,21 +27,21 @@ import one.empty3.library.Point3D;
 import one.empty3.library.core.move.Trajectoires;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class TestAxeSpheres {
 
     @Test
     public void testSphereTrajectoire() {
-        for(int i=0; i<10; i++) {
-         double r =
-             Math.random()*100.  ;
-            Point3D pr;
-         assertTrue(Trajectoires.sphere(Point3D.O0,
-            Point3D.random(10.).norme1(), Point3D.X,
-Math.random(), Math.random(), r
-               
-            ).norme()==r);
+        Point3D refDir = new Point3D(0.3, 0.7, -0.4).norme1();
+        for (int i = 0; i < 10; i++) {
+            double r = (i + 1) * 10.0;
+            double actualNorm = Trajectoires.sphere(Point3D.O0,
+                    refDir, Point3D.X,
+                    i * 0.13, (i - 5) * 0.09, r
+            ).norme();
+            assertEquals(r, actualNorm, 1e-6);
   assertTrue(Trajectoires.sphere(Point3D.X,
             Point3D.Z, Point3D.X, 0,
                0., r

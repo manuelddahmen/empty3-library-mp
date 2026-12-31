@@ -44,14 +44,12 @@ kotlin {
     jvmToolchain(JAVA_VERSION)
 }
 
-tasks.withType(JavaCompile).configureEach {
-    options.release = JAVA_VERSION
-}
-
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(JAVA_VERSION)
     }
+    withJavadocJar()
+    withSourcesJar()
 }
 
 configurations {
@@ -80,97 +78,40 @@ sourceSets {
         }
         resources {
             srcDirs = ['src/main/resources', 'src/main/configs', 'src/main/java']
+            exclude '**/*.java', '**/*.kt'
         }
-
         kotlin {
             srcDirs = ['src/main/kotlin', 'src/main/java']
         }
-
     }
 
     test {
         java {
-            srcDirs = ['src/test/java', 'src/main/java', 'src/test/kotlin']
+            srcDirs = ['src/test/java']
         }
         resources {
-            srcDirs = ['src/test/resources', 'src/test/configs', 'src/test/java']
+            srcDirs = ['src/test/resources']
         }
-
         kotlin {
-            srcDirs = ['src/test/kotlin', 'src/test/java', 'src/main/java']
+            srcDirs = ['src/test/kotlin', 'src/test/java']
         }
-
-
     }
 }
-/*
-ossIndexAudit {
-    username = 'dathewolf@gmail.com' // required, anonymous queries are not supported
-    password = 'sonatype_pat_9vgo3PpLky4VC3HPX2l0cG-N55eDkN0XnUhgPB5PObJZdJ_w' // required, anonymous queries are not supported
-    allConfigurations = false // if true includes the dependencies in all resolvable configurations. By default is false, meaning only 'compileClasspath', 'runtimeClasspath', 'releaseCompileClasspath' and 'releaseRuntimeClasspath' are considered
-    useCache = true // true by default
-    cacheDirectory = 'some/path' // by default it uses the user data directory (according to OS)
-    cacheExpiration = 'PT12H' // 12 hours if omitted. It must follow the Joda Time specification at https://www.javadoc.io/doc/joda-time/joda-time/2.10.4/org/joda/time/Duration.html#parse-java.lang.String-
-    modulesIncluded = ['module-1', 'module-2'] // Optional. For multi-module projects, the names of the sub-modules to include for auditing. If not specified all modules are included.
-    modulesExcluded = ['module-1', 'module-2'] // Optional. For multi-module projects, the names of the sub-modules to exclude from auditing. If not specified no modules are excluded. This value is processed after 'modulesIncluded' if both are specified.
-
-    // For projects using multiple custom variants for the release distribution, a Map can be set with the attributes names and values to match the specific variant. See more at the section "How to Deal with Multiple Release Variants" below in this doc.
-    variantAttributes = ['com.android.build.api.attributes.ProductFlavor:version': 'prod', 'other.attribute': 'other value'] // Optional, use it only when the plugin can't match a variant on its own
-
-    // ossIndexAudit can be configured to exclude vulnerabilities from matching
-    excludeVulnerabilityIds = ['39d74cc8-457a-4e57-89ef-a258420138c5'] // list containing ids of vulnerabilities to be ignored
-    excludeCoordinates = ['commons-fileupload:commons-fileupload:1.3'] // list containing coordinate of components which if vulnerable should be ignored
-    excludeCompileOnly = true // if true then dependencies under the 'compileOnly' configuration will be ignored. By default is false
-
-    // By default, the audit scan will fail the task/build if any vulnerabilities are found.
-    // Set this to 'false' to allow the task to succeed even when vulnerabilities are detected.
-    // Use this option only if you rely on an external tool to further process the output of this plugin (see below for output options).
-    failOnDetection = true
-
-    // Output options
-    outputFormat = 'DEFAULT' // Optional, other values are: 'DEPENDENCY_GRAPH' prints dependency graph showing direct/transitive dependencies, 'JSON_CYCLONE_DX_1_4' prints a CycloneDX 1.4 SBOM in JSON format.
-    cycloneDxComponentType = 'LIBRARY' // Optional, only used when outputFormat = 'JSON_CYCLONE_DX_1_4' to define the type of component this project is for the BOM metadata with possible values: 'LIBRARY' (default), 'APPLICATION', 'FRAMEWORK', 'CONTAINER', 'OPERATING_SYSTEM', 'DEVICE', 'FIRMWARE' and 'FILE'.
-    showAll = false // if true prints all dependencies. By default is false, meaning only dependencies with vulnerabilities will be printed.
-    printBanner = true // if true will print ASCII text banner. By default is true.
-}
-*/
-/*ext.mainTestClasses = [
-        "one.empty3.library1.tree.TestStringAnalyzer5",
-        "one.empty3.library1.tree.TestStringAnalyzer7",
-        "one.empty3.library1.tree.TestAlgebraicTreeVector"
-]*/
-
-
-//kotlin {
-//macosX64('native') { // on macOS
-// linuxX64('native') // on Linux
-//    mingwX64('native') // on Windows
-//        binaries {
-//            executable()
-//        }
-//}
 
 Properties properties = new Properties()
-try {
-    // Other configuration here
-    File propertiesFile = new File(System.getProperty('user.dir') + '/../private.properties/gradle.properties')
+File propertiesFile = new File(System.getProperty('user.dir') + '/../private.properties/gradle.properties')
+if (propertiesFile.exists()) {
     propertiesFile.withInputStream {
         properties.load(it)
     }
-} catch (Exception ex) {
-    ex.printStackTrace()
 }
 
-
 Properties propertiesReleaseConfig = new Properties()
-try {
-    // Other configuration here
-    File propertiesFile = new File(System.getProperty('user.home') + '/.jreleaser/config.properties')
-    propertiesFile.withInputStream {
+File releaseConfigFile = new File(System.getProperty('user.home') + '/.jreleaser/config.properties')
+if (releaseConfigFile.exists()) {
+    releaseConfigFile.withInputStream {
         propertiesReleaseConfig.load(it)
     }
-} catch (Exception ex) {
-    ex.printStackTrace()
 }
 def load = properties
 
@@ -188,96 +129,11 @@ jar {
     duplicatesStrategy(DuplicatesStrategy.EXCLUDE)
 }
 
-java {
-    withSourcesJar()
-}
-
 tasks.withType(Jar).configureEach {
     from("NOTICE") {
         into("META-INF")
     }
     duplicatesStrategy(DuplicatesStrategy.EXCLUDE)
-}
-
-tasks.register('FeatureAppGui', JavaExec) {
-    classpath sourceSets.main.runtimeClasspath
-    mainClass = 'one.empty3.feature.ClassSchemaBuilder'
-    args "arg1", "arg2"
-    dependsOn(jar)
-}
-tasks.register('MorphingAppGui', JavaExec) {
-    classpath sourceSets.main.runtimeClasspath
-    mainClass = 'one.empty3.apps.morph.Main'
-    args "arg1", "arg2"
-    dependsOn(jar)
-}
-tasks.register('OpadGameGui', JavaExec) {
-    classpath sourceSets.main.runtimeClasspath
-    mainClass = 'one.empty3.apps.opad.PanelGraphics'
-    dependsOn(jar)
-}
-tasks.register('BoardGameGui', JavaExec) {
-    classpath sourceSets.main.runtimeClasspath
-    mainClass = 'one.empty3.apps.newboardgames.WindowDrawing'
-    args "arg1", "arg2"
-    dependsOn(jar)
-}
-tasks.register('ResolutionCharacter8', JavaExec) {
-    classpath sourceSets.main.runtimeClasspath
-    mainClass = 'one.empty3.feature.tryocr.ResolutionCharacter8'
-    args "arg1", "arg2"
-    dependsOn(jar)
-}
-tasks.register('OCR', JavaExec) {
-    classpath sourceSets.main.runtimeClasspath
-    mainClass = 'one.empty3.feature.tryocr.OCR1'
-    args "arg1", "arg2"
-    dependsOn(jar)
-}
-tasks.register('RunEffect from sets directory', JavaExec) {
-    classpath sourceSets.main.runtimeClasspath
-    mainClass = 'one.empty3.feature.Run'
-    args "fourier_series"
-    dependsOn(jar)
-}
-
-tasks.register('TestObjet__TestPlanets', JavaExec) {
-    classpath sourceSets.main.runtimeClasspath
-    mainClass = 'one.empty3.testscopy.tests.TestPlanets'
-    args "fourier_series"
-    dependsOn(jar)
-}
-tasks.register('TestHumainMarche', JavaExec) {
-    classpath sourceSets.main.runtimeClasspath
-    mainClass = 'one.empty3.testscopy.tests.TestHumainMarche2'
-    args "fourier_series"
-    dependsOn(jar)
-}
-tasks.register("one.empty3.apps.facedetect.gcp.FaceDetectApp", JavaExec) {
-    classpath sourceSets.main.runtimeClasspath
-    mainClass = "one.empty3.apps.facedetect.gcp.FaceDetectApp"
-    args "image0.jpg", "image1.jpg", "image1.txt"
-    dependsOn(jar)
-}
-
-
-tasks.register('Paysage', JavaExec) {
-    classpath sourceSets.main.runtimeClasspath
-    mainClass = 'one.empty3.testscopy.tests.test4.Paysage'
-    args 'one.empty3.testscopy.tests.test4.Paysage'
-    dependsOn(jar)
-}
-tasks.register('Balade', JavaExec) {
-    classpath sourceSets.main.runtimeClasspath
-    mainClass = 'one.empty3.testscopy.tests.test4.Balade'
-    args 'one.empty3.testscopy.tests.test4.Balade'
-    dependsOn(jar)
-}
-tasks.register('runtest', JavaExec) {
-    classpath sourceSets.main.runtimeClasspath, sourceSets.test.runtimeClasspath
-    mainClass = 'one.empty3.TestRun'
-    args "className"
-    dependsOn(jar)
 }
 
 tasks.register("GenerateObjJpg", JavaExec) {
@@ -286,55 +142,10 @@ tasks.register("GenerateObjJpg", JavaExec) {
     dependsOn(jar)
 }
 
-
 tasks.register('Balade1', JavaExec) {
     classpath sourceSets.main.runtimeClasspath
     mainClass = 'one.empty3.tests.Balade1'
     args 'one.empty3.tests.Balade1'
-    dependsOn(jar)
-}
-/***
- * Individial empty3 3d-object software tests.
- */
-tasks.register('tests.tests2.cadeau.SphereCube', JavaExec) {
-    classpath sourceSets.test.runtimeClasspath
-    mainClass = 'tests.tests2.cadeau.SphereCube'
-    args ""
-    dependsOn(jar)
-}
-tasks.register('tests.tests2.cubes.TestCubes', JavaExec) {
-    classpath sourceSets.test.runtimeClasspath
-    mainClass = 'tests.tests2.cubes.TestCubes'
-    args ""
-    dependsOn(jar)
-}
-
-tasks.register('tests.tests2.rotation.TestRotationsObjets', JavaExec) {
-    classpath sourceSets.test.runtimeClasspath
-    mainClass = 'tests.tests2.rotation.TestRotationsObjets'
-    args ""
-    dependsOn(jar)
-}
-
-tasks.register('one.empty3.lasttests.TestTubeVisit', JavaExec) {
-    classpath sourceSets.main.runtimeClasspath
-    mainClass = 'one.empty3.test.tests.TestTubeVisit'
-    args ""
-    dependsOn(jar)
-}
-
-
-tasks.register('one.empty3.tests.TestPlanetEtLune1', JavaExec) {
-    classpath sourceSets.test.runtimeClasspath
-    mainClass = 'one.empty3.tests.coursecheval.TestCourseChevalPS'
-    args ""
-    dependsOn(jar)
-}
-
-tasks.register('one.empty3.tests.TestCourseChatPS', JavaExec) {
-    classpath sourceSets.test.runtimeClasspath
-    mainClass = 'one.empty3.tests.coursecheval.TestCourseChatPS'
-    args ""
     dependsOn(jar)
 }
 
@@ -342,19 +153,6 @@ tasks.register('RunPerceptronAndCharacterClassifiers', JavaExec) {
     classpath sourceSets.test.runtimeClasspath
     mainClass = 'one.empty3.neuralnetwork.of.RunPerceptronAndCharacterClassifiers'
     args ""
-    dependsOn(jar)
-}
-tasks.register('TestHumanHeadTexturing', JavaExec) {
-    classpath sourceSets.test.runtimeClasspath
-    mainClass = 'one.empty3.tests.humanheadtexturing.TestHumanHeadTexturing'
-    args ""
-    dependsOn(jar)
-}
-
-tasks.register('FaceDetectApp.gui', JavaExec) {
-    classpath sourceSets.test.runtimeClasspath
-    mainClass = 'one.empty3.apps.facedetect.JFrameEditPolygonsMappings'
-    args ''
     dependsOn(jar)
 }
 
@@ -380,18 +178,12 @@ tasks.register('Voronoi', JavaExec) {
 }
 
 tasks.register('FaceDetectApp', JavaExec) {
-    classpath sourceSets.test.runtimeClasspath
-    mainClass = "one.empty3.apps.facedetect.gcp.FaceDetectApp"
+    classpath sourceSets.main.runtimeClasspath
+    mainClass = "one.empty3.apps.facedetect.jvm.FaceDetectApp"
     args ''
     dependsOn(jar)
 }
-tasks.register('FaceDetectAppEditor', JavaExec) {
-    classpath sourceSets.test.runtimeClasspath
-    mainClass = "one.empty3.apps.facedetect.JFrameEditPolygonsMappings"
-    args ''
-    dependsOn(jar)
 
-}
 tasks.register('RunClass', JavaExec) {
     classpath sourceSets.main.runtimeClasspath
     mainClass = 'one.empty3.tests.Balade1'
@@ -401,9 +193,10 @@ tasks.register('RunClass', JavaExec) {
 
 tasks.withType(JavaCompile).configureEach {
     options.release = JAVA_VERSION
+}
 
+tasks.named('compileJava', JavaCompile) {
     options.compilerArgs.removeAll { it == '--add-reads' }
-
     options.compilerArgs.addAll([
             '--add-reads',
             "${moduleName}=ALL-UNNAMED"
@@ -419,13 +212,6 @@ tasks.named('javadoc', Javadoc) {
     options.addBooleanOption('Xdoclint:none', true)
 
     failOnError = true
-}
-
-tasks.withType(JavaCompile).configureEach {
-    options.release = JAVA_VERSION
-    options.compilerArgs.addAll([
-            '--add-reads', "${moduleName}=ALL-UNNAMED"
-    ])
 }
 
 
@@ -454,18 +240,12 @@ dependencies {
         implementation 'io.grpc:grpc-netty-shaded:1.75.0'
     }
 
-    // https://mvnrepository.com/artifact/org.slf4j/log4j-over-slf4j
+    // Logging
     implementation 'org.slf4j:slf4j-api:2.0.17'
     implementation 'org.slf4j:slf4j-simple:2.0.17'
     // Empty3 libraries
     implementation 'one.empty3.libs:partial-desktop:0.0.40-17'
     implementation 'one.empty3.libs:commons-mp:0.0.17-17'
-
-    // Firebase libraries
-    // These AAR dependencies cause java.lang.module.FindException on the module path.
-    // implementation 'com.google.firebase:protolite-well-known-types:18.0.1'
-    // implementation 'com.google.firebase:firebase-crashlytics-buildtools:3.0.4'
-    //implementation 'com.google.cloud.functions:functions-framework-api:1.1.0' // Vous pouvez vérifier la dernière version
 
     // JOGL libraries
     def jogl = '2.6.0'
@@ -474,10 +254,11 @@ dependencies {
     implementation "org.jogamp.jogl:jogl-all-main:$jogl"
 
     // Testing libraries
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.9.2'
+    testImplementation 'junit:junit:4.13.2'
+    testRuntimeOnly 'org.junit.vintage:junit-vintage-engine:5.9.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.9.2'
-    implementation 'org.junit.jupiter:junit-jupiter:5.9.2'
-    implementation 'junit:junit:4.13.2'
-    // implementation 'netty:netty-codec-http2:4.2.4.Final'
+
     // Media and UI libraries
     implementation "org.jcodec:jcodec-javase:0.2.5"
     implementation "com.miglayout:miglayout:3.7.4"
@@ -490,7 +271,6 @@ dependencies {
 
     // XML processing
     implementation "org.jdom:jdom2:2.0.6.1"
-    //implementation "org.apache.servicemix.bundles:org.apache.servicemix.bundles.jdom:2.0.6.1_1"
     implementation 'org.apache.santuario:xmlsec:4.0.1'
 
     // Google APIs
@@ -499,31 +279,15 @@ dependencies {
     implementation 'com.google.apis:google-api-services-vision:v1-rev20231219-2.0.0'
     implementation 'com.google.auth:google-auth-library-oauth2-http:1.23.0'
     implementation 'com.google.auth:google-auth-library-credentials:1.23.0'
-    //implementation 'com.google.guava:guava:32.0.1-android'
     implementation 'com.google.http-client:google-http-client-jackson2:1.44.2'
-    // This AAR dependency causes java.lang.module.FindException on the module path.
-    // implementation "com.google.android.gms:play-services-vision:20.1.3"
-
-
-    // Google Cloud BOM pour la gestion des versions
-    implementation platform('com.google.cloud:libraries-bom:26.38.0')
-
-    // Vos autres dépendances Google Cloud
     implementation 'com.google.cloud:google-cloud-vision:3.50.0'
-    implementation 'com.google.cloud:google-cloud-storage:2.43.1'  // Assurer une version cohérente
     implementation 'com.google.code.gson:gson:2.10.1'
     implementation 'org.danilopianini:gson-extras:0.2.1'
-    implementation 'com.google.code.gson:gson-parent:2.13.1'
     implementation 'com.google.firebase:firebase-admin:9.1.0'
     implementation 'com.google.cloud.functions.invoker:java-function-invoker:2.0.2'
+    implementation 'com.google.cloud:google-cloud-pubsub:1.117.0'
+}
 
-    implementation 'com.google.cloud:google-cloud-pubsub:1.117.0' // Use the latest version
-}
-tasks.register('javadocJar', Jar) {
-    dependsOn javadoc
-    archiveClassifier = "javadoc"
-    from javadoc.destinationDir
-}
 // Tâche pour créer un JAR executable pour le déploiement
 tasks.register('shadowJar', Jar) {
     archiveClassifier = 'all'
@@ -544,20 +308,10 @@ tasks.register('shadowJar', Jar) {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
-
-
-
-
 tasks.register('copyTask', Copy) {
     // duplicatesStrategy = DuplicatesStrategy.WARN
     from 'src/main/java/'
     into 'build/classes/java/main'
-}
-
-
-java {
-    withJavadocJar()
-    withSourcesJar()
 }
 
 
@@ -576,12 +330,6 @@ tasks.named("processResources") {
 }
 tasks.withType(Jar).configureEach {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-}
-tasks.register('TestPixM', JavaExec) {
-    group = "test"
-    description = "Run the main class with JavaExecTask"
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass ='TestPixM'
 }
 
 tasks.register('runClass', JavaExec) {
@@ -695,17 +443,6 @@ publishing {
 
 
 
-// Tâche pour exécuter la fonction localement (équivalent au plugin Maven)
-tasks.register('runFunction', JavaExec) {
-    classpath = sourceSets.main.runtimeClasspath + sourceSets.test.runtimeClasspath
-    mainClass = 'com.google.cloud.functions.invoker.runner.Invoker'
-    args = [
-            '--target', 'one.empty3.apps.facedetect.video.MovieGeneratorHttpFunction',
-            '--port', '8080'
-    ]
-    dependsOn 'compileJava'
-}
-
 // Tâche pour créer un JAR pour le déploiement
 tasks.register('buildFunction', Jar) {
     archiveClassifier = 'function'
@@ -738,13 +475,6 @@ test {
     // Exclude xmlsec from test classpath: it's a named module that requires
     // jakarta.xml.bind at boot layer init but is not used in any test code
     classpath = classpath.filter { !it.name.contains('xmlsec') }
-
-    // Allow JUnit to instantiate test classes in one.empty3 package via reflection and prevent IllegalAccessError across packages
-    jvmArgs '--add-opens=empty3_library_mp/one.empty3=ALL-UNNAMED,org.junit.platform.commons',
-            '--add-opens=empty3_library_mp/one.empty3.testagentcode=ALL-UNNAMED,org.junit.platform.commons',
-            '--add-opens=empty3_library_mp/one.empty3.library1.tree=ALL-UNNAMED,org.junit.platform.commons',
-            '--add-opens=empty3_library_mp/one.empty3.library=ALL-UNNAMED,org.junit.platform.commons',
-            '--add-opens=empty3_library_mp/one.empty3.library1.shader=ALL-UNNAMED,org.junit.platform.commons'
 
     testLogging {
         events "passed", "skipped", "failed"

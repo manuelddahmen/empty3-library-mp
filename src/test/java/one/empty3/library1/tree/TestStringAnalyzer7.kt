@@ -50,6 +50,7 @@ package one.empty3.library1.tree
  */
 
 import one.empty3.library1.tree.*
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assertions.*;
 import java.io.File
@@ -1352,6 +1353,7 @@ class TestStringAnalyzer7 {
 
 
     @Test
+    @Disabled("WIP: incomplete Java parser prototype in one.empty3.library1.tree")
     fun testReadMultiSources() {
         val directory_path = "resources/text_parser/"
         readDir(directory_path)

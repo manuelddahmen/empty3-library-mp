@@ -41,7 +41,6 @@ module empty3_library_mp {
     requires org.apache.commons.net;
     requires org.checkerframework.checker.qual;
     requires partial.desktop;
-    requires org.junit.jupiter.api;
     requires org.slf4j;
     requires kotlin.stdlib;
 //    requires annotations;
@@ -99,6 +98,12 @@ module empty3_library_mp {
     exports one.empty3.library1.tree;
     exports one.empty3.pointset;
     exports one.empty3.scenario;
+    exports one.empty3;
+    exports one.empty3.feature;
+    exports one.empty3.io;
+    exports one.empty3.growth;
+    exports one.empty3.library.core.builder;
+    exports one.empty3.library1.tree.editor;
     exports one.empty3.testagentcode;
     opens one.empty3.testagentcode;
     opens one.empty3.library1.tree;

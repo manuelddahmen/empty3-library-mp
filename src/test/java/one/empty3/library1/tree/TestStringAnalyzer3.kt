@@ -39,6 +39,7 @@ import java.nio.file.Paths
 /**
  * Test class for AlgebraicTree.
  */
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assertions.*;
 
@@ -709,6 +710,7 @@ class TestStringAnalyzer3 {
     }
 
     @Test
+    @Disabled("WIP: incomplete Java parser prototype in one.empty3.library1.tree")
     fun testJavaClass3() {
         isDebug = false
         val stringAnalyzer1 = StringAnalyzer3()

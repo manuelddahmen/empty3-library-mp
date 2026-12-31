@@ -56,9 +56,6 @@ import one.empty3.library1.tree.StringAnalyzer3.TokenName
 import one.empty3.library1.tree.StringAnalyzer3.TokenQualifiedName
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Assertions.*;
-
-import org.junit.runners.JUnit4
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Paths

@@ -19,14 +19,17 @@ package one.empty3.testagentcode;
 import one.empty3.library.Point3D;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.io.TempDir;
 import java.io.File;
+import java.nio.file.Path;
 
 public class CommandLineControllerTest {
 
     @Test
     public void testCliCommands() {
-        InteractiveHumanRenderer2.CharacterController character = new InteractiveHumanRenderer2.CharacterController();
+        InteractiveHumanRenderer2.CharacterController character = new InteractiveHumanRenderer2.CharacterController(
+                new Point3D(0.0, 0.0, 0.0), 0.0
+        );
         InteractiveHumanRenderer2.PoseTransitionController animator = new InteractiveHumanRenderer2.PoseTransitionController();
         InteractiveHumanRenderer2.CommandLineController cli = new InteractiveHumanRenderer2.CommandLineController(character, animator);
 
@@ -72,20 +75,14 @@ public class CommandLineControllerTest {
     }
 
     @Test
-    public void testSnapshotExport() {
+    public void testSnapshotExport(@TempDir Path tempDir) {
         InteractiveHumanRenderer2.CharacterController character = new InteractiveHumanRenderer2.CharacterController();
         InteractiveHumanRenderer2.PoseTransitionController animator = new InteractiveHumanRenderer2.PoseTransitionController();
         InteractiveHumanRenderer2.CommandLineController cli = new InteractiveHumanRenderer2.CommandLineController(character, animator);
 
-        File tempOut = new File("test_cli_snapshot.png");
-        try {
-            cli.executeCommand("snapshot " + tempOut.getAbsolutePath());
-            Assertions.assertTrue(tempOut.exists(), "Snapshot file should be created");
-            Assertions.assertTrue(tempOut.length() > 0, "Snapshot file should not be empty");
-        } finally {
-            if (tempOut.exists()) {
-                tempOut.delete();
-            }
-        }
+        File tempOut = tempDir.resolve("test_cli_snapshot.png").toFile();
+        cli.executeCommand("snapshot " + tempOut.getAbsolutePath());
+        Assertions.assertTrue(tempOut.exists(), "Snapshot file should be created");
+        Assertions.assertTrue(tempOut.length() > 0, "Snapshot file should not be empty");
     }
 }

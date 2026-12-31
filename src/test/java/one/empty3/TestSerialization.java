@@ -33,10 +33,14 @@ import one.empty3.gui.DataModel;
 import one.empty3.library.Camera;
 import one.empty3.library.Scene;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.io.TempDir;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 public class TestSerialization {
 
@@ -48,8 +52,7 @@ public class TestSerialization {
      * - Loaded DataModel produces a non-null Scene
      */
     @Test
-    public void testSceneSerializationWithDataModel() throws IOException {
-        // Step 1: Create DataModel and edit the scene
+    public void testSceneSerializationWithDataModel(@TempDir Path tempDir) throws IOException {
         DataModel dataModel = new DataModel();
         dataModel.setScene(new Scene());
         Scene scene = dataModel.getScene();
@@ -58,42 +61,23 @@ public class TestSerialization {
 
         Camera camera = new Camera();
         scene.cameraActive(camera);
-        File[] xmlFiles = new File[1];
-        xmlFiles[0] = new File("testSer.mood.xml");
-        assert scene.cameraActive() != null : "Scene should have an active camera before save";
+        File savedFile = tempDir.resolve("testSer.mood.xml").toFile();
+        assertNotNull(scene.cameraActive(), "Scene should have an active camera before save");
 
-        // Step 2: Get the output directory and save the scene
-        dataModel.save(xmlFiles[0].getAbsolutePath());
+        dataModel.save(savedFile.getAbsolutePath());
 
-        // Step 3: Find the saved XML file in the output directory
-        //File dirFile = new File(dir);
-        //File[] xmlFiles = dirFile.listFiles((d, name) -> name.endsWith(".mood.xml"));
-        //assert xmlFiles != null && xmlFiles.length > 0
-        //        : "Expected at least one XML file in " + dir + ", but none found";
+        assertTrue(savedFile.exists(), "Saved XML file should exist on disk");
+        assertTrue(savedFile.length() > 0, "Saved XML file should not be empty");
 
-        File savedFile = xmlFiles[0];
-        System.out.println("Saved scene to: " + savedFile.getAbsolutePath());
-        assert savedFile.exists() : "Saved XML file should exist on disk";
-        assert savedFile.length() > 0 : "Saved XML file should not be empty";
+        String xmlContent = Files.readString(savedFile.toPath());
+        assertTrue(xmlContent.contains(Scene.class.getName()),
+                "XML should reference Scene class: " + Scene.class.getName());
+        assertTrue(xmlContent.contains(Camera.class.getName()),
+                "XML should reference Camera class: " + Camera.class.getName());
 
-        // Step 4: Verify XML content contains expected class names
-        String xmlContent = new String(Files.readAllBytes(savedFile.toPath()));
-        System.out.println("XML content (first 500 chars):\n" +
-                xmlContent.substring(0, Math.min(500, xmlContent.length())));
-
-        assert xmlContent.contains(Scene.class.getName())
-                : "XML should reference Scene class: " + Scene.class.getName();
-        assert xmlContent.contains(Camera.class.getName())
-                : "XML should reference Camera class: " + Camera.class.getName();
-
-        // Step 5: Load the scene back from the saved XML file
         DataModel loadedModel = new DataModel(savedFile);
         Scene loadedScene = loadedModel.getScene();
 
-        assert loadedScene != null : "Loaded scene should not be null";
-
-        System.out.println("Original scene camera: " + scene.cameraActive());
-        System.out.println("Loaded scene: " + loadedScene);
-        System.out.println("Serialization test passed.");
+        assertNotNull(loadedScene, "Loaded scene should not be null");
     }
 }

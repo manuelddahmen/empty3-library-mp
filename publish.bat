@@ -1,2 +1,2 @@
-REM Copier la ligne de commande et enlever le = à la fin du token.
-curl.exe --cacert cacerts.pem --request POST  --verbose --header 'Authorization: Bearer QURSSzc3MEU6TEYwSjdQNk02eG53VzNNaTZYcWtSbE94TnRYbzRjOG5qbjJrVjRWN3hjYlM' --form bundle=@build/staging-deploy/one.zip https://central.sonatype.com/api/v1/publisher/upload
+REM Set SONATYPE_BEARER_TOKEN in your environment before running.
+curl --request POST --verbose --header "Authorization: Bearer %SONATYPE_BEARER_TOKEN%" --form bundle=@build/staging-deploy/one.zip https://central.sonatype.com/api/v1/publisher/upload

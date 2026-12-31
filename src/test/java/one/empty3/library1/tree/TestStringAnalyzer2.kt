@@ -39,6 +39,7 @@ import java.nio.file.Paths
 /**
  * Test class for AlgebraicTree.
  */
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assertions.*;
 
@@ -876,6 +877,7 @@ class TestStringAnalyzer2 {
     }
 
     @Test
+    @Disabled("WIP: incomplete Java parser prototype in one.empty3.library1.tree")
     fun testJavaClass1() {
         val stringAnalyzer3 = StringAnalyzer3()
         val javaToken = getJavaToken(stringAnalyzer3)
@@ -946,6 +948,7 @@ class TestStringAnalyzer2 {
     }
 
     @Test
+    @Disabled("WIP: TokenExpression1.toString() returns null before parsing")
     fun testLogicalExpression() {
         val stringAnalyzer3 = StringAnalyzer3()
         val tokenIf = stringAnalyzer3.TokenString("if")

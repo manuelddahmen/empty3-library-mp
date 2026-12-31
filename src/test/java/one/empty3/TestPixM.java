@@ -31,21 +31,21 @@ package one.empty3;
 
 import one.empty3.feature.PixM;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.io.TempDir;
 import one.empty3.libs.Image;
 
 import one.empty3.libs.*;
-import one.empty3.apps.testobject.TestObjetSub;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class TestPixM {
-    public static void main(String[] args) throws IOException {
-        new TestPixM().testPixM();
-    }
     public final int dim = 100;
     @Test
-    public void testPixM() throws IOException {
+    public void testPixM(@TempDir Path tempDir) throws IOException {
 
 
         PixM pixM1 = new PixM(dim, dim);
@@ -54,70 +54,74 @@ public class TestPixM {
         fillWithIntColor(pixM1, 0xFFC5D3);
         fillWithAwtColor(pixM2, new Color(0xFFC5D3));
         fillWithEmpty3Color(pixM3, new one.empty3.libs.Color(0xFFC5D3));
-        System.out.println(getWithAwtColor(pixM1, new Color(0xFFC5D3)));
-        System.out.println(getWithAwtColor(pixM2, new Color(0xFFC5D3)));
-        System.out.println(getWithAwtColor(pixM3, new Color(0xFFC5D3)));
-        System.out.println(getWithIntColor(pixM1, 0xFFC5D3));
-        System.out.println(getWithIntColor(pixM2, 0xFFC5D3));
-        System.out.println(getWithIntColor(pixM3, 0xFFC5D3));
-        System.out.println(getWithEmpty3Color(pixM1, new one.empty3.libs.Color(0xFFC5D3)));
-        System.out.println(getWithEmpty3Color(pixM2, new one.empty3.libs.Color(0xFFC5D3)));
-        System.out.println(getWithEmpty3Color(pixM3, new one.empty3.libs.Color(0xFFC5D3)));
+        assertTrue(getWithAwtColor(pixM1, new Color(0xFFC5D3)));
+        assertTrue(getWithAwtColor(pixM2, new Color(0xFFC5D3)));
+        assertTrue(getWithAwtColor(pixM3, new Color(0xFFC5D3)));
+        assertTrue(getWithIntColor(pixM1, 0xFFC5D3));
+        assertTrue(getWithIntColor(pixM2, 0xFFC5D3));
+        assertTrue(getWithIntColor(pixM3, 0xFFC5D3));
+        assertTrue(getWithEmpty3Color(pixM1, new one.empty3.libs.Color(0xFFC5D3)));
+        assertTrue(getWithEmpty3Color(pixM2, new one.empty3.libs.Color(0xFFC5D3)));
+        assertTrue(getWithEmpty3Color(pixM3, new one.empty3.libs.Color(0xFFC5D3)));
 
         for(PixM pixM : new PixM[]{pixM1, pixM2, pixM3}) {
             for (int i = 0; i < dim; i++) {
                 for (int j = 0; j < dim; j++) {
-                    assert (pixM.getInt(i, j) & 0xFFFFFF) == (0xFFC5D3 & 0xFFFFFF) && (0xFFC5D3 & 0xFFFFFF) != 0;
-                    //System.out.println(new Color(pixM.getInt(i, j)&0xFFFFFF).toString());
+                    assertEquals(0xFFC5D3, pixM.getInt(i, j) & 0xFFFFFF);
                 }
             }
         }
 
-        assert pixM1.getImage().saveToFile("tests-pixM1.png");
-        assert pixM2.getImage().saveToFile("tests-pixM2.png");
-        assert pixM3.getImage().saveToFile("tests-pixM3.png");
-        assert pixM1.getImage().saveToFile("tests-pixM1-1.png");
-        assert pixM2.getImage().saveToFile("tests-pixM2-1.png");
-        assert pixM3.getImage().saveToFile("tests-pixM3-1.png");
+        File f1 = tempDir.resolve("tests-pixM1.png").toFile();
+        File f2 = tempDir.resolve("tests-pixM2.png").toFile();
+        File f3 = tempDir.resolve("tests-pixM3.png").toFile();
+        File f1b = tempDir.resolve("tests-pixM1-1.png").toFile();
+        File f2b = tempDir.resolve("tests-pixM2-1.png").toFile();
+        File f3b = tempDir.resolve("tests-pixM3-1.png").toFile();
+        File out2 = tempDir.resolve("out2.png").toFile();
 
-        pixM1 = new PixM(new one.empty3.libs.Image(new File("tests-pixM1.png")));
-        pixM2 = new PixM(new one.empty3.libs.Image(new File("tests-pixM2.png")));
-        pixM3 = new PixM(new one.empty3.libs.Image(new File("tests-pixM3.png")));
+        assertTrue(pixM1.getImage().saveToFile(f1.getAbsolutePath()));
+        assertTrue(pixM2.getImage().saveToFile(f2.getAbsolutePath()));
+        assertTrue(pixM3.getImage().saveToFile(f3.getAbsolutePath()));
+        assertTrue(pixM1.getImage().saveToFile(f1b.getAbsolutePath()));
+        assertTrue(pixM2.getImage().saveToFile(f2b.getAbsolutePath()));
+        assertTrue(pixM3.getImage().saveToFile(f3b.getAbsolutePath()));
+
+        pixM1 = new PixM(new one.empty3.libs.Image(f1));
+        pixM2 = new PixM(new one.empty3.libs.Image(f2));
+        pixM3 = new PixM(new one.empty3.libs.Image(f3));
 
         for(PixM pixM : new PixM[]{pixM1, pixM2, pixM3}) {
             for (int i = 0; i < dim; i++) {
                 for (int j = 0; j < dim; j++) {
-                    assert (pixM.getInt(i, j) & 0xFFFFFF) == (0xFFC5D3 & 0xFFFFFF) && (0xFFC5D3 & 0xFFFFFF) != 0;
-                    //System.out.println(new Color(pixM.getInt(i, j)&0xFFFFFF).toString());
+                    assertEquals(0xFFC5D3, pixM.getInt(i, j) & 0xFFFFFF);
                 }
             }
         }
 
-        System.out.println(getWithAwtColor(pixM1, new Color(0xFFC5D3)));
-        System.out.println(getWithAwtColor(pixM2, new Color(0xFFC5D3)));
-        System.out.println(getWithAwtColor(pixM3, new Color(0xFFC5D3)));
+        assertTrue(getWithAwtColor(pixM1, new Color(0xFFC5D3)));
+        assertTrue(getWithAwtColor(pixM2, new Color(0xFFC5D3)));
+        assertTrue(getWithAwtColor(pixM3, new Color(0xFFC5D3)));
 
-        pixM1 = new PixM(new one.empty3.libs.Image(new File("tests-pixM1-1.png")));
-        pixM2 = new PixM(Image.staticLoadFile(new File("tests-pixM2-1.png")));
-        pixM3 = new PixM(new one.empty3.libs.Image(new File("tests-pixM3-1.png")));
+        pixM1 = new PixM(new one.empty3.libs.Image(f1b));
+        pixM2 = new PixM(Image.staticLoadFile(f2b));
+        pixM3 = new PixM(new one.empty3.libs.Image(f3b));
 
         for(PixM pixM : new PixM[]{pixM1, pixM2, pixM3}) {
             for (int i = 0; i < dim; i++) {
                 for (int j = 0; j < dim; j++) {
-                    assert (pixM.getInt(i, j) & 0xFFFFFF) == (0xFFC5D3 & 0xFFFFFF) && (0xFFC5D3 & 0xFFFFFF) != 0;
-                    //System.out.println(new Color(pixM.getInt(i, j)&0xFFFFFF).toString());
+                    assertEquals(0xFFC5D3, pixM.getInt(i, j) & 0xFFFFFF);
                 }
             }
         }
 
-        System.out.println(getWithAwtColor(pixM1, new Color(0xFFC5D3)));
-        System.out.println(getWithAwtColor(pixM2, new Color(0xFFC5D3)));
-        System.out.println(getWithAwtColor(pixM3, new Color(0xFFC5D3)));
+        assertTrue(getWithAwtColor(pixM1, new Color(0xFFC5D3)));
+        assertTrue(getWithAwtColor(pixM2, new Color(0xFFC5D3)));
+        assertTrue(getWithAwtColor(pixM3, new Color(0xFFC5D3)));
 
-        //pixM1.colorsRegion(2, 2, 4, 4, new double[]{1, 1, 1});
         PixM pixM = pixM1.copySubImage(2, 2, 8, 8);
         new PixM(dim, dim).pasteSubImage(pixM, 2, 2, 8, 8);
-        assert pixM.getImage().saveToFile("out2.png");
+        assertTrue(pixM.getImage().saveToFile(out2.getAbsolutePath()));
 
     }
     public void fillWithAwtColor(PixM p, Color color) {

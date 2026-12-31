@@ -26,7 +26,12 @@ public class CharacterAndTransitionTest {
 
     @Test
     public void testCharacterMovementAndHeading() {
-        InteractiveHumanRenderer2.CharacterController cc = new InteractiveHumanRenderer2.CharacterController();
+        InteractiveHumanRenderer2.CharacterController defaultCc = new InteractiveHumanRenderer2.CharacterController();
+        Assertions.assertEquals(-0.5, defaultCc.getPosition().getZ(), 1e-6);
+
+        InteractiveHumanRenderer2.CharacterController cc = new InteractiveHumanRenderer2.CharacterController(
+                new Point3D(0.0, 0.0, 0.0), 0.0
+        );
         Assertions.assertEquals(0.0, cc.getPosition().getX(), 1e-6);
         Assertions.assertEquals(0.0, cc.getPosition().getZ(), 1e-6);
 
@@ -159,7 +164,9 @@ public class CharacterAndTransitionTest {
 
     @Test
     public void testArrowKeyMoveForwardAndBackward() {
-        InteractiveHumanRenderer2.CharacterController cc = new InteractiveHumanRenderer2.CharacterController();
+        InteractiveHumanRenderer2.CharacterController cc = new InteractiveHumanRenderer2.CharacterController(
+                new Point3D(0.0, 0.0, 0.0), 0.0
+        );
 
         // Facing yaw = 0 (+Z)
         cc.moveForward(2.0);

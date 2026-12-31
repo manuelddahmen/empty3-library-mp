@@ -1085,21 +1085,25 @@ public class TestAlgebraicTreeVector {
 
     @Test
     fun testTextCalculator4() {
-        val file = File("resources/textcalculator")
-        if (file.exists()) {
-            file.listFiles()!!.forEach {
-                if (it.isFile() && it.name.endsWith(".txt")) {
-                    var fileOutTxt: String = "##\n##" + it.name + "\n##\n##" + it.absolutePath + "\n##\n"
-                    val listInstructions: ListInstructions = ListInstructions()
-                    listInstructions.addInstructions(it.readText(Charsets.UTF_8))
-                    val list: List<String> = listInstructions.runInstructions()
-                    for ((_, s) in list.withIndex()) {
-                        fileOutTxt = fileOutTxt + s + "\n"
+        val dir = File("resources/textcalculator")
+        if (dir.exists()) {
+            val outDir = java.nio.file.Files.createTempDirectory("textcalculator").toFile()
+            try {
+                dir.listFiles()?.forEach {
+                    if (it.isFile && it.name.endsWith(".txt")) {
+                        var fileOutTxt: String = "##\n##" + it.name + "\n##\n##" + it.absolutePath + "\n##\n"
+                        val listInstructions = ListInstructions()
+                        listInstructions.addInstructions(it.readText(Charsets.UTF_8))
+                        val list: List<String> = listInstructions.runInstructions()
+                        for (s in list) {
+                            fileOutTxt += s + "\n"
+                        }
+                        File(outDir, it.name).writeBytes(fileOutTxt.toByteArray())
                     }
-                    it.writeBytes(fileOutTxt.toByteArray())
                 }
+            } finally {
+                outDir.deleteRecursively()
             }
-
         }
     }
 
