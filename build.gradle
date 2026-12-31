@@ -35,7 +35,7 @@ plugins {
 
 def TOOLCHAIN_JAVA_VERSION = 25
 def TARGET_JAVA_VERSION = 21
-def versionName = "2026.12.14"
+def versionName = "2027.1.1"
 
 allprojects {
     group = 'one.empty3'
@@ -285,11 +285,17 @@ jreleaser {
         armored = true
         mode = 'FILE'
         passphrase = load.get('signing.passphrase')
+        def publicKeyPath = load.get('signing.publicKey')
+        if (publicKeyPath) {
+            File pkFile = new File(publicKeyPath as String)
+            publicKey = pkFile.isAbsolute() ? publicKeyPath : new File(System.getProperty('user.home'), publicKeyPath).absolutePath
+        }
         def secretKeyPath = load.get('signing.secretKey')
         if (secretKeyPath) {
             File skFile = new File(secretKeyPath as String)
             secretKey = skFile.isAbsolute() ? secretKeyPath : new File(System.getProperty('user.home'), secretKeyPath).absolutePath
         }
+        publicKey = load.get('signing.keyId')
     }
     release {
         github {
@@ -333,7 +339,6 @@ jreleaser {
                     connectTimeout = 20
                     readTimeout = 60
                     namespace = 'one.empty3'
-                    deploymentId = 'd54226c8-5abd-4679-bc76-451c3ae38bfb'
                     retryDelay = 10
                     maxRetries = 120
                 }

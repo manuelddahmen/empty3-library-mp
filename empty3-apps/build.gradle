@@ -1,0 +1,51 @@
+def moduleName = "empty3.apps"
+def jogl = '2.6.0'
+
+dependencies {
+    api project(':empty3-core')
+    api project(':empty3-feature')
+
+    implementation platform('io.netty:netty-bom:4.2.22.Final')
+    implementation platform('com.fasterxml.jackson:jackson-bom:2.23.1')
+    implementation platform('com.google.cloud:libraries-bom:26.39.0')
+
+    constraints {
+        implementation 'com.google.guava:guava:33.8.0-jre'
+        implementation 'commons-codec:commons-codec:1.23.0'
+        implementation 'org.conscrypt:conscrypt-openjdk-uber:2.10.0'
+        implementation 'org.apache.httpcomponents.core5:httpcore5:5.4.3'
+        implementation 'org.apache.httpcomponents.core5:httpcore5-h2:5.4.3'
+        implementation 'io.grpc:grpc-netty-shaded:1.75.0'
+        implementation 'io.opentelemetry:opentelemetry-api:1.67.0'
+    }
+
+    implementation "org.jogamp.jogl:jogl-all:$jogl"
+    implementation "org.jogamp.gluegen:gluegen-rt-main:$jogl"
+    implementation "org.jogamp.jogl:jogl-all-main:$jogl"
+
+    implementation 'com.miglayout:miglayout:3.7.4'
+
+    implementation 'com.google.cloud:google-cloud-storage:2.43.1'
+    implementation 'com.google.apis:google-api-services-vision:v1-rev20231219-2.0.0'
+    implementation 'com.google.auth:google-auth-library-oauth2-http:1.23.0'
+    implementation 'com.google.auth:google-auth-library-credentials:1.23.0'
+    implementation 'com.google.http-client:google-http-client-jackson2:1.44.2'
+    implementation 'com.google.cloud:google-cloud-vision:3.50.0'
+    implementation 'com.google.code.gson:gson:2.10.1'
+    implementation 'org.danilopianini:gson-extras:0.2.1'
+    implementation 'com.google.firebase:firebase-admin:9.1.0'
+    implementation 'com.google.cloud.functions.invoker:java-function-invoker:2.0.2'
+    implementation 'com.google.cloud:google-cloud-pubsub:1.117.0'
+    runtimeOnly 'org.slf4j:slf4j-simple:2.0.17'
+}
+
+tasks.named('compileJava', JavaCompile) {
+    options.compilerArgs.removeAll { it == '--add-reads' }
+    options.compilerArgs.addAll(['--add-reads', "${moduleName}=ALL-UNNAMED", '--add-reads', 'empty3.core=ALL-UNNAMED'])
+}
+
+tasks.named('javadoc', Javadoc) {
+    options.addStringOption('-add-reads', "${moduleName}=ALL-UNNAMED".toString())
+    options.addBooleanOption('Xdoclint:none', true)
+    failOnError = true
+}

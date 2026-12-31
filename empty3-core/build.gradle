@@ -1,0 +1,24 @@
+def moduleName = "empty3.core"
+def jogl = '2.6.0'
+
+dependencies {
+    api 'one.empty3.libs:partial-desktop:0.0.40-17'
+    api 'one.empty3.libs:commons-mp:0.0.17-17'
+
+    implementation 'org.jcodec:jcodec-javase:0.2.5'
+
+    // Optional JOGL signatures in GLModel/ModelLoaderOBJ/GlslProgram
+    compileOnly "org.jogamp.jogl:jogl-all:$jogl"
+    compileOnly "org.jogamp.gluegen:gluegen-rt-main:$jogl"
+}
+
+tasks.named('compileJava', JavaCompile) {
+    options.compilerArgs.removeAll { it == '--add-reads' }
+    options.compilerArgs.addAll(['--add-reads', "${moduleName}=ALL-UNNAMED"])
+}
+
+tasks.named('javadoc', Javadoc) {
+    options.addStringOption('-add-reads', "${moduleName}=ALL-UNNAMED")
+    options.addBooleanOption('Xdoclint:none', true)
+    failOnError = true
+}

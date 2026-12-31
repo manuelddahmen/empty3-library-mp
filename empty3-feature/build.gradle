@@ -1,0 +1,19 @@
+def moduleName = "empty3.feature"
+
+dependencies {
+    api project(':empty3-core')
+
+    implementation 'commons-net:commons-net:3.9.0'
+    implementation 'com.miglayout:miglayout:3.7.4'
+}
+
+tasks.named('compileJava', JavaCompile) {
+    options.compilerArgs.removeAll { it == '--add-reads' }
+    options.compilerArgs.addAll(['--add-reads', "${moduleName}=ALL-UNNAMED"])
+}
+
+tasks.named('javadoc', Javadoc) {
+    options.addStringOption('-add-reads', "${moduleName}=ALL-UNNAMED")
+    options.addBooleanOption('Xdoclint:none', true)
+    failOnError = true
+}
