@@ -233,6 +233,10 @@ public class ParametricCurve extends Representable {
         this.startU.setElem(startU);
     }
 
+    public void setStartU(StructureMatrix<Double> startU) {
+        this.startU = startU;
+    }
+
     public Double getEndU() {
         return endU.getElem();
     }
@@ -241,8 +245,20 @@ public class ParametricCurve extends Representable {
         this.endU.setElem(endU);
     }
 
+    public void setEndU(StructureMatrix<Double> endU) {
+        this.endU = endU;
+    }
+
     public void setIncrU(Double incrU) {
         this.incrU.setElem(incrU);
+    }
+
+    public void setIncrU(StructureMatrix<Double> incrU) {
+        this.incrU = incrU;
+    }
+
+    public void setConnected(StructureMatrix<Boolean> connected) {
+        this.connected = connected;
     }
 
     public Double getIncrTAN() {

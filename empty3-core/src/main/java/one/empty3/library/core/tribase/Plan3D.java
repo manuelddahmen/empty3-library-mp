@@ -114,7 +114,7 @@ public class Plan3D extends ParametricSurface {
     public void declareProperties() {
         super.declareProperties();
         getDeclaredDataStructure().put("p0", p0);
-        getDeclaredDataStructure().put("vX", vY);
+        getDeclaredDataStructure().put("vX", vX);
         getDeclaredDataStructure().put("vY", vY);
     }
 
@@ -134,11 +134,27 @@ public class Plan3D extends ParametricSurface {
         this.vX = vX;
     }
 
+    public StructureMatrix<Point3D> getVX() {
+        return vX;
+    }
+
+    public void setVX(StructureMatrix<Point3D> vX) {
+        this.vX = vX;
+    }
+
     public StructureMatrix<Point3D> getvY() {
         return vY;
     }
 
     public void setvY(StructureMatrix<Point3D> vY) {
+        this.vY = vY;
+    }
+
+    public StructureMatrix<Point3D> getVY() {
+        return vY;
+    }
+
+    public void setVY(StructureMatrix<Point3D> vY) {
         this.vY = vY;
     }
 }

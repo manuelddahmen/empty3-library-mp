@@ -33,6 +33,8 @@ package one.empty3.library;
 import one.empty3.libs.Image;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /*__
  * Created by Win on 26-01-16.
@@ -42,6 +44,13 @@ public class Rotation implements MatrixPropertiesObject {
     protected StructureMatrix<Point3D> centreRot;
     protected boolean unmodified = true;
 
+    public Rotation() {
+        rot = new StructureMatrix<>(0, Matrix33.class);
+        centreRot = new StructureMatrix<>(0, Point3D.class);
+        this.rot.setElem(Matrix33.I);
+        this.centreRot.setElem(Point3D.O0);
+    }
+
     public Rotation(Point3D vU, Point3D position, double a) {
         rot = new StructureMatrix<>(0, Matrix33.class);
         centreRot = new StructureMatrix<>(0, Point3D.class);
@@ -50,15 +59,12 @@ public class Rotation implements MatrixPropertiesObject {
     }
 
     public Rotation(Matrix33 rot, Point3D centreRot) {
+        this.rot = new StructureMatrix<>(0, Matrix33.class);
+        this.centreRot = new StructureMatrix<>(0, Point3D.class);
         if (rot == null)
             rot = Matrix33.I;
         if (centreRot == null)
             centreRot = Point3D.O0;
-       /* if(this.rot==null||this.rot.getElem()==null)
-            this.rot = rot1;
-        if(this.centreRot==null||this.centreRot.getElem()==null)
-            this.centreRot = centreRot1;
-            */
         this.rot.setElem(rot);
         this.centreRot.setElem(centreRot);
     }
@@ -114,15 +120,32 @@ public class Rotation implements MatrixPropertiesObject {
         this.centreRot = centreRot;
     }
 
-    private HashMap<String, StructureMatrix> declaredDataStructures = new HashMap<>();
+    private HashMap<String, StructureMatrix> declaredDataStructures = new LinkedHashMap<>();
 
     @Override
     public StructureMatrix getDeclaredProperty(String name) {
-        return declaredDataStructures.get(name);
+        if (name == null) {
+            return null;
+        }
+        declareProperties();
+        for (Map.Entry<String, StructureMatrix> entry : declaredDataStructures.entrySet()) {
+            String key = entry.getKey();
+            String shortName = key.contains("/") ? key.split("/", 2)[0] : key;
+            if (shortName.equals(name) || key.equals(name)) {
+                return entry.getValue();
+            }
+        }
+        for (Map.Entry<String, StructureMatrix> entry : declaredDataStructures.entrySet()) {
+            if (entry.getKey().startsWith(name)) {
+                return entry.getValue();
+            }
+        }
+        return null;
     }
 
     @Override
     public void declareProperties() {
+        declaredDataStructures.clear();
         declaredDataStructures.put("rot/Matrice de rotation 3x3", getRot());
         declaredDataStructures.put("centreRot/Centre de rotation", getCentreRot());
     }

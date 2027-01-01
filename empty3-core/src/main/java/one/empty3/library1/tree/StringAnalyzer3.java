@@ -129,7 +129,9 @@ public class StringAnalyzer3 {
          * @return the new position after skipping the blank spaces
          */
         public int skipBlanks(String input, int position) {
-            boolean passed = false;
+            if (position < 0) {
+                position = 0;
+            }
             int position1 = position;
             if (fire || isDebug)
                 System.err.println("#" + index + ">>>" + input.substring(Math.min(position, input.length()),
@@ -137,15 +139,36 @@ public class StringAnalyzer3 {
             if (fire) {
                 setSuccessful(true);
             }
-            position1 = new TokenComment().parse(input, position1);
-            while (position1 < input.length() && (Character.isSpaceChar(input.charAt(position1)) || Character.isWhitespace(input.charAt(position1)))) {
-                position1++;
-                passed = true;
+            while (position1 < input.length()) {
+                int before = position1;
+                while (position1 < input.length() && (Character.isSpaceChar(input.charAt(position1)) || Character.isWhitespace(input.charAt(position1)))) {
+                    position1++;
+                }
+                if (position1 + 2 <= input.length() && input.startsWith("//", position1)) {
+                    position1 += 2;
+                    while (position1 < input.length() && input.charAt(position1) != '\n') {
+                        position1++;
+                    }
+                    if (position1 < input.length() && input.charAt(position1) == '\n') {
+                        position1++;
+                    }
+                } else if (position1 + 2 <= input.length() && input.startsWith("/*", position1)) {
+                    position1 += 2;
+                    while (position1 + 1 < input.length() && !(input.charAt(position1) == '*' && input.charAt(position1 + 1) == '/')) {
+                        position1++;
+                    }
+                    if (position1 + 1 < input.length()) {
+                        position1 += 2;
+                    } else {
+                        position1 = input.length();
+                    }
+                }
+                if (position1 == before) {
+                    break;
+                }
             }
-            position1 = new TokenComment().parse(input, position1);
-            int position2 = passed ? position1 : position;
-            mPosition = position2;
-            return position2;
+            mPosition = position1;
+            return position1;
         }
 
         /***
@@ -288,20 +311,28 @@ public class StringAnalyzer3 {
         public int parse(String input, int position) {
             int position1 = position;
 
-            if (position1 + 2 <= input.length() && input.substring(position1, position1 + 2).equals("//")) {
-                position1 = position + 2;
-                while (position1 + 1 < input.length() && !input.substring(position1, position1 + 1).equals("\n")) {
+            if (position1 + 2 <= input.length() && input.startsWith("//", position1)) {
+                position1 += 2;
+                while (position1 < input.length() && input.charAt(position1) != '\n') {
+                    position1++;
+                }
+                if (position1 < input.length() && input.charAt(position1) == '\n') {
                     position1++;
                 }
                 setSuccessful(true);
-                return position1 + 1;
-            } else if (position1 + 2 <= input.length() && input.substring(position1, position1 + 2).equals("/*")) {
-                position1 = position + 2;
-                while (position1 + 2 < input.length() && !input.substring(position1, position1 + 2).equals("*/")) {
+                return position1;
+            } else if (position1 + 2 <= input.length() && input.startsWith("/*", position1)) {
+                position1 += 2;
+                while (position1 + 1 < input.length() && !(input.charAt(position1) == '*' && input.charAt(position1 + 1) == '/')) {
                     position1++;
                 }
+                if (position1 + 1 < input.length()) {
+                    position1 += 2;
+                } else {
+                    position1 = input.length();
+                }
                 setSuccessful(true);
-                return position1 + 2;
+                return position1;
             }
             setSuccessful(false);
             return position;
@@ -789,7 +820,7 @@ public class StringAnalyzer3 {
                 passed = true;
                 i++;
             }
-            if (passed && i < input.length() && containsNoKeyword(input.substring(position1, i))) {
+            if (passed && i <= input.length() && containsNoKeyword(input.substring(position1, i))) {
                 if (!input.substring(position1, i).isEmpty()) {
                     setName(input.substring(position1, i));
                     return processNext(input, i);
@@ -1207,9 +1238,6 @@ public class StringAnalyzer3 {
             if (passed && i - position1 > 0 && containsNoKeyword(input.substring(position1, i))) {
                 this.setName(input.substring(position1, i));
                 return processNext(input, i);
-            } else if (i >= input.length()) {
-                setSuccessful(true);
-                return input.length();
             } else {
                 setSuccessful(false);
                 return position1;
@@ -1269,9 +1297,6 @@ public class StringAnalyzer3 {
             if (passed && i - position1 > 0 && containsNoKeyword(input.substring(position1, i))) {
                 this.setName(input.substring(position1, i));
                 return processNext(input, i);
-            } else if (i >= input.length()) {
-                setSuccessful(true);
-                return input.length();
             } else {
                 setSuccessful(false);
                 return position1;
@@ -1343,9 +1368,8 @@ public class StringAnalyzer3 {
         }
 
         protected boolean containsNoKeyword(String input, int pos1, int pos2) {
-            if (pos2 <= input.length() && !input.substring(pos1, pos2).contains("if") && !input.substring(pos1, pos2).contains("for")
-                    && !input.substring(pos1, pos2).contains("else") && !input.substring(pos1, pos2).contains("while")) {
-                return true;
+            if (pos2 <= input.length()) {
+                return StringAnalyzer3.this.containsNoKeyword(input.substring(pos1, pos2));
             }
             return false;
         }
@@ -1358,47 +1382,104 @@ public class StringAnalyzer3 {
                 return position;
             }
             position = skipBlanks(input, position);
+            if (position >= input.length()) {
+                mPosition = position;
+                setSuccessful(false);
+                return position;
+            }
             int i = position;
             boolean passed = false;
-
+            boolean inString = false;
+            boolean inChar = false;
 
             int countParenthesis = 0;
-            if (input.charAt(i) == '(')
-                countParenthesis++;
             if (input.charAt(i) == ')') { // Empty expression ???
                 setSuccessful(false);
                 return position;
             }
-            while ((i < input.length() && (isValid(input, i) && !isNotValid2(input, i))
-                    && containsNoKeyword(input, position, i)) || countParenthesis > 0) {
+            while (i < input.length()) {
+                char c = input.charAt(i);
+                if (inString) {
+                    if (c == '\\' && i + 1 < input.length()) {
+                        i += 2;
+                    } else {
+                        if (c == '"') {
+                            inString = false;
+                        }
+                        i++;
+                    }
+                    passed = true;
+                    continue;
+                }
+                if (inChar) {
+                    if (c == '\\' && i + 1 < input.length()) {
+                        i += 2;
+                    } else {
+                        if (c == '\'') {
+                            inChar = false;
+                        }
+                        i++;
+                    }
+                    passed = true;
+                    continue;
+                }
+                if (c == '"') {
+                    inString = true;
+                    passed = true;
+                    i++;
+                    continue;
+                }
+                if (c == '\'') {
+                    inChar = true;
+                    passed = true;
+                    i++;
+                    continue;
+                }
+                if (c == '(') {
+                    countParenthesis++;
+                    passed = true;
+                    i++;
+                    continue;
+                }
+                if (c == ')') {
+                    if (countParenthesis == 0) {
+                        break;
+                    }
+                    countParenthesis--;
+                    passed = true;
+                    i++;
+                    continue;
+                }
+                if (!isValid(input, i) || isNotValid2(input, i)) {
+                    break;
+                }
+                if ((Character.isLetter(c) || c == '_')
+                        && (i == position || !(Character.isLetterOrDigit(input.charAt(i - 1)) || input.charAt(i - 1) == '_'))) {
+                    int wEnd = i + 1;
+                    while (wEnd < input.length() && (Character.isLetterOrDigit(input.charAt(wEnd)) || input.charAt(wEnd) == '_')) {
+                        wEnd++;
+                    }
+                    if (!containsNoKeyword(input, i, wEnd)) {
+                        break;
+                    }
+                }
                 passed = true;
                 i++;
-                if (input.charAt(i) == '(')
-                    countParenthesis++;
-                else if (input.charAt(i) == ')' && countParenthesis == 0) {
-                    passed = true;
-                    break;
-                } else if (input.charAt(i) == ')' && countParenthesis > 0) {
-                    countParenthesis--;
-                }
             }
-            if (passed && (i >= input.length() || !isValid(input, i) || isNotValid2(input, i) || i - position <= 0
-                    || !containsNoKeyword(input, position, i) || countParenthesis < 0)) {
-                if (i < input.length()) {
-                    expression = input.substring(position, i);
+            if (passed && i > position && countParenthesis == 0) {
+                expression = input.substring(position, i).trim();
+                if (!expression.isEmpty()) {
                     try {
                         AlgebraicTree algebraicTree = new AlgebraicTree(expression);
                         this.algebraicTree = algebraicTree;
                         algebraicTree.construct();
-                    } catch (AlgebraicFormulaSyntaxException e) {
-                        System.err.println("Error constructing : " + expression);
+                    } catch (RuntimeException e) {
+                        // Non-algebraic Java/Kotlin expressions (e.g. "new Double[c]", "\"\" + i") remain valid expressions
                     }
                     setSuccessful(true);
-                    //      Logger.getAnonymousLogger().log(Level.INFO, "(TokenExpression1)current expression: " + expression + "\n(TokenExpression1)Char at next position:" + "***" + input.substring(i, i + 10) + "***");
                     return processNext(input, i);
                 }
             }
-            //Logger.getAnonymousLogger().log(Level.INFO, "FAILED(TokenExpression1)current expression: " + expression + "\nFAILED(TokenExpression1)Char at next position:" + input.substring(i, i + 10) + "***");
             setSuccessful(false);
             return position;
         }
@@ -1663,8 +1744,8 @@ public class StringAnalyzer3 {
                         sb.append(instruction0.toLangStringJava(debug));
                     });*/
                 });
+                sb.append("}\n");
             });
-            sb.append("}");
             return sb.toString();
         }
 
@@ -1673,7 +1754,7 @@ public class StringAnalyzer3 {
             classes.forEach(new Consumer<Class>() {
                 @Override
                 public void accept(Class aClass) {
-                    if (aClass.getName().equals(name)) {
+                    if (Objects.equals(aClass.getName(), name)) {
                         selectedClasses.add(aClass);
                     }
                 }
@@ -1901,33 +1982,56 @@ public class StringAnalyzer3 {
         @Override
         public int parse(String input, int position) {
             if (position >= input.length() || input.substring(position).trim().isEmpty()) {
-                setSuccessful(true);
+                setSuccessful(false);
                 return position;
             }
             int position1 = skipBlanks(input, position);
-            if (input.charAt(position1) == '(') {
+            if (position1 < input.length() && input.charAt(position1) == '(') {
                 int position2 = position1;
                 position1++;
                 int countParenthesis = 1;
+                boolean inString = false;
+                boolean inChar = false;
                 while (position1 < input.length() && countParenthesis > 0) {
-                    if (input.charAt(position1) == '(')
-                        countParenthesis++;
-                    if (input.charAt(position1) == ')')
-                        countParenthesis--;
+                    char c = input.charAt(position1);
+                    if (inString) {
+                        if (c == '\\' && position1 + 1 < input.length()) {
+                            position1 += 2;
+                            continue;
+                        }
+                        if (c == '"') {
+                            inString = false;
+                        }
+                    } else if (inChar) {
+                        if (c == '\\' && position1 + 1 < input.length()) {
+                            position1 += 2;
+                            continue;
+                        }
+                        if (c == '\'') {
+                            inChar = false;
+                        }
+                    } else {
+                        if (c == '"') {
+                            inString = true;
+                        } else if (c == '\'') {
+                            inChar = true;
+                        } else if (c == '(') {
+                            countParenthesis++;
+                        } else if (c == ')') {
+                            countParenthesis--;
+                        }
+                    }
                     position1++;
                 }
 
-                position1 = skipBlanks(input, position1);
-
-                if (position1 < input.length() && countParenthesis == 0) {
+                if (countParenthesis == 0 && position1 <= input.length()) {
                     expression = input.substring(position2, position1);
+                    position1 = skipBlanks(input, position1);
                     setSuccessful(true);
-                    //Logger.getAnonymousLogger().log(Level.INFO, "SUCCEEDED(TokenLogicalExpression)current expression: " + expression + "\nSUCCEEDED(TokenExpression1)Char at next position:" + input.charAt(position2));
                     return processNext(input, position1);
                 }
             }
             setSuccessful(false);
-            //Logger.getAnonymousLogger().log(Level.INFO, "FAILED(TokenLogicalExpression)current expression: " + expression + "\nFAILED(TokenExpression1)Char at next position:" + input.charAt(position));
             return position;
         }
 
@@ -1955,43 +2059,47 @@ public class StringAnalyzer3 {
         @Override
         public int parse(String input, int position) {
             if (position >= input.length() || input.substring(position).trim().isEmpty()) {
-                setSuccessful(true);
+                setSuccessful(false);
                 return position;
             }
             int position1 = skipBlanks(input, position);
+            if (position1 >= input.length()) {
+                setSuccessful(false);
+                return position;
+            }
             int position2 = position1;
             int countParenthesis = 0;
-            if (input.charAt(position1) == ')')
-                countParenthesis--;
+            if (input.charAt(position1) == ')') {
+                setSuccessful(false);
+                return position;
+            }
             while (position1 < input.length() && countParenthesis >= 0) {
-                if (input.charAt(position1) == '(')
+                char c = input.charAt(position1);
+                if (c == '(')
                     countParenthesis++;
-                if (input.charAt(position1) == ')')
+                if (c == ')')
                     countParenthesis--;
                 if (countParenthesis < 0) {
                     countParenthesis = 0;
                     break;
                 }
-                if (input.charAt(position1) == ';')
+                if (c == ';')
                     break;
                 position1++;
             }
 
-            position1 = skipBlanks(input, position1);
-
-            if (position1 < input.length() && countParenthesis == 0 && position1 - position2 > 0) {
-                expression = input.substring(position2, position1);
+            if (countParenthesis == 0 && position1 - position2 > 0 && position1 <= input.length()) {
+                expression = input.substring(position2, position1).trim();
+                position1 = skipBlanks(input, position1);
                 setSuccessful(true);
-                //Logger.getAnonymousLogger().log(Level.INFO, "SUCCEEDED(TokenLogicalExpression1)current expression: " + expression + "\n(TokenLogicalExpression1)Char at next position:" + input.charAt(position1));
                 return processNext(input, position1);
             }
             setSuccessful(false);
-            //Logger.getAnonymousLogger().log(Level.INFO, "FAILED(TokenLogicalExpression1)current expression: " + expression + "\nFAILED(TokenLogicalExpression1)Char at next position:" + input.charAt(position));
             return position;
         }
 
         public Token copy(Token token) {
-            TokenLogicalExpression tokenLogicalExpression = new TokenLogicalExpression();
+            TokenLogicalExpression1 tokenLogicalExpression = new TokenLogicalExpression1();
             super.copy(tokenLogicalExpression);
             return tokenLogicalExpression;
         }
@@ -2039,18 +2147,19 @@ public class StringAnalyzer3 {
     public boolean containsNoKeyword(String substring) {
         String[] keywords = {"if", "else", "while", "do", "for", "class", "package", "import"};
         for (String keyword : keywords) {
-            if (substring.contains(keyword)) {
-                int i1 = substring.indexOf(keyword);
-                int i = i1 + keyword.length();
-                boolean caseStart = false, caseEnd = false;
-                if (i >= substring.length() || !Character.isAlphabetic(substring.charAt(i))) {
-                    caseEnd = true;
-                }
-                if (i1 == 0 || !Character.isAlphabetic(substring.charAt(i1 - 1))) {
-                    caseStart = true;
-                }
-                if (caseStart && caseEnd)
+            int fromIndex = 0;
+            while ((fromIndex = substring.indexOf(keyword, fromIndex)) >= 0) {
+                int end = fromIndex + keyword.length();
+                boolean caseStart = fromIndex == 0
+                        || !(Character.isLetterOrDigit(substring.charAt(fromIndex - 1))
+                        || substring.charAt(fromIndex - 1) == '_');
+                boolean caseEnd = end >= substring.length()
+                        || !(Character.isLetterOrDigit(substring.charAt(end))
+                        || substring.charAt(end) == '_');
+                if (caseStart && caseEnd) {
                     return false;
+                }
+                fromIndex = end;
             }
         }
         return true;

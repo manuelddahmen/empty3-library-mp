@@ -103,7 +103,7 @@ public abstract class HeightMapSurface extends ParametricSurface {
     public void declareProperties() {
         super.declareProperties();
         getDeclaredDataStructure().put("image/Level map", image);
-        getDeclaredDataStructure().put("surface/Base surface", image);
+        getDeclaredDataStructure().put("surface/Base surface", surface);
     }
 
     public StructureMatrix<ImageContainer> getImage() {

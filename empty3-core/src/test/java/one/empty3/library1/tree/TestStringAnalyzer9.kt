@@ -46,97 +46,69 @@ import java.nio.file.Paths
 class TestStringAnalyzer9 {
     private val isDebug: Boolean = false
     fun readDir(directory_path: String) {
-        var succeed = true
-        File(directory_path).listFiles()?.forEach {
-            val file = it
-            if (file != null && file.name.endsWith(".java_code")) {
-                val stringAnalyzerJava2: StringAnalyzerJava2 = StringAnalyzerJava2()
-                val javaToken8 = getJavaToken9(
-                    stringAnalyzerJava2
+        val dir = if (File(directory_path).isDirectory) File(directory_path) else File("../$directory_path")
+        assertTrue(dir.isDirectory, "Sample directory not found: ${dir.absolutePath}")
+        val files = dir.listFiles()?.filter { it != null && it.name.endsWith(".java_code") }?.sortedBy { it.name } ?: emptyList()
+        assertTrue(files.size >= 8, "Expected at least 8 .java_code files in ${dir.absolutePath}, found ${files.size}")
+
+        val failures = ArrayList<String>()
+        for (file in files) {
+            val stringAnalyzerJava2 = StringAnalyzerJava2()
+            val javaToken9 = getJavaToken9(stringAnalyzerJava2)
+            val readString = readString(file.absolutePath)
+            var parse = 0
+            try {
+                parse = javaToken9.parse(readString, 0)
+            } catch (ex: RuntimeException) {
+                ex.printStackTrace()
+            }
+
+            println("------------------------------------------------------------------------")
+            println("- " + file.name + " amount of code: $parse - ${stringAnalyzerJava2.mPosition + 1}/${readString.length}")
+            println(stringAnalyzerJava2.construct.toLangStringJava(false))
+
+            val parsedToEnd = parse >= readString.trimEnd().length || stringAnalyzerJava2.mPosition + 2 >= readString.length
+            if (!parsedToEnd) {
+                failures.add(
+                    "Failed to parse ${file.name} completely: parse=$parse, mPosition=${stringAnalyzerJava2.mPosition}, length=${readString.length}, remainder='${readString.substring(minOf(parse, readString.length))}'"
                 )
-                val readString = readString(file.absolutePath)
-                var parse = 0
-                try {
-                    parse = javaToken8.parse(readString, parse)
-                } catch (ex: RuntimeException) {
-                    ex.printStackTrace()
-                    if (stringAnalyzerJava2.mPosition < readString.length - 1) {
-                        println("Error: Parsing text not finished")
-                    }
-                }
-
-                println("------------------------------------------------------------------------")
-                println("- " + file.name)
-                println("------------------------------------------------------------------------")
-                println(readString)
-                println("------------------------------------------------------------------------")
-                println("- " + "amount of code: " + parse + "-" + (stringAnalyzerJava2.mPosition + 1) + "/" + readString.length)
-                println("------------------------------------------------------------------------")
-                //println("- " + "errors (characters remainers): ")
-                //println("------------------------------------------------------------------------")
-                /*System.err.println(
-                    readString.substring(
-                        StringAnalyzerJava2.mPosition
+            } else if (stringAnalyzerJava2.construct.classes.isEmpty()) {
+                failures.add("Expected at least one parsed class for ${file.name}")
+            } else {
+                val expectedClassName = file.name.substringBefore(".java")
+                if (expectedClassName != stringAnalyzerJava2.construct.classes[0].name) {
+                    failures.add(
+                        "Parsed class name mismatch for ${file.name}: expected '$expectedClassName' got '${stringAnalyzerJava2.construct.classes[0].name}'"
                     )
-                );*/
-                println("------------------------------------------------------------------------")
-                System.err.println(
-                    stringAnalyzerJava2.construct.toLangStringJava(false)
-                );
-                println("------------------------------------------------------------------------")
-
-
-                succeed = succeed && (stringAnalyzerJava2.mPosition + 2 >= readString.length)/*&&
-                compareStrings(
-                    readString, stringAnalyzer3.construct.toLangStringJava(false),
-                    false
-                )*/
-
+                }
             }
         }
-        if (!succeed) fail()
-        else assertTrue(succeed)
+        assertTrue(failures.isEmpty(), failures.joinToString("\n---\n"))
     }
 
-    /*
-        fun compareStrings(s1: String, s2: String, isEchoing: Boolean): Boolean {
-            val formattedSource1: String = com.google.googlejavaformat.java.Formatter().formatSource(s1)
-            val formattedSource2: String = com.google.googlejavaformat.java.Formatter().formatSource(s2)
-
-            println("---------------- ORIGINAL -------------------")
-            println(formattedSource1)
-            println("------------- RECONSTRUCTED -----------------")
-            println(formattedSource2)
-
-            return formattedSource1.equals(formattedSource2)
-            //assertTrue(formattedSource1.equals(formattedSource2))
-        }
-    */
     fun readString(file_path: String): String {
         try {
             val allLines = Files.readAllLines(Paths.get(file_path))
-            // Convert the List of strings to a single string
-            val sb: StringBuilder = StringBuilder()
+            val sb = StringBuilder()
             allLines.forEach { s -> sb.append(s).append("\n") }
             return sb.toString()
         } catch (e: IOException) {
             e.printStackTrace()
         }
-        throw RuntimeException("Not found or read fails")
+        throw RuntimeException("Not found or read fails: $file_path")
     }
 
     fun getJavaToken9(
         stringAnalyzer3: StringAnalyzerJava2,
     ): StringAnalyzer3.Token {
         val tokenPackage = stringAnalyzer3.TokenPackage()
-        val tokenPackageName = stringAnalyzer3.TokenName()
+        val tokenPackageName = stringAnalyzer3.TokenQualifiedName()
         val tokenPackageSemicolon = stringAnalyzer3.TokenSemiColon()
-        val tokenClass: StringAnalyzer3.Token = stringAnalyzer3.TokenClassKeyword()
-
+        val tokenClass: StringAnalyzer3.Token = stringAnalyzer3.TokenKeyword("class")
 
         class ActionPackageName(token: StringAnalyzer3.Token?) : Action3(token) {
-            public override fun action(): Boolean {
-                if (tokenPackageName.name.isNotEmpty()) {
+            override fun action(): Boolean {
+                if (tokenPackageName.name != null && tokenPackageName.name.isNotEmpty()) {
                     stringAnalyzer3.construct.currentClass.setPackageName(tokenPackageName.name)
                     stringAnalyzer3.construct.packageName = tokenPackageName.name
                 }
@@ -145,28 +117,20 @@ class TestStringAnalyzer9 {
         }
         ActionPackageName(tokenPackageName)
 
-        val tokenImport = stringAnalyzer3.TokenString("import")
+        val tokenImport = stringAnalyzer3.TokenKeyword("import")
         val tokenImportName = stringAnalyzer3.TokenQualifiedName()
         val tokenImportSemicolon = stringAnalyzer3.TokenSemiColon()
 
-
-        class ActionClassKeyword(token: StringAnalyzer3.Token?) : Action3(token) {
-            public override fun action(): Boolean {
-                if (stringAnalyzer3.construct.classesWithName(stringAnalyzer3.construct.currentClass.name).size == 0) {
-                    stringAnalyzer3.construct.classes.add(stringAnalyzer3.construct.currentClass)
-                    stringAnalyzer3.construct.currentClass.setPackageName(stringAnalyzer3.construct.packageName)
-                }
-                return true
-            }
-        }
-        ActionClassKeyword(tokenClass)
-
-        val tokenClassName = stringAnalyzer3.TokenName()
+        val tokenClassName = stringAnalyzer3.TokenName2()
 
         class ActionClassname(token: StringAnalyzer3.Token) : Action3(token) {
             override fun action(): Boolean {
-                if (tokenClassName.name != null) {
+                if (tokenClassName.name != null && tokenClassName.name.isNotEmpty()) {
                     stringAnalyzer3.construct.currentClass.name = tokenClassName.name
+                    stringAnalyzer3.construct.currentClass.setPackageName(stringAnalyzer3.construct.packageName)
+                    if (stringAnalyzer3.construct.classesWithName(tokenClassName.name).isEmpty()) {
+                        stringAnalyzer3.construct.classes.add(stringAnalyzer3.construct.currentClass)
+                    }
                 }
                 return true
             }
@@ -174,17 +138,17 @@ class TestStringAnalyzer9 {
         ActionClassname(tokenClassName)
 
         val tokenOpenBracketClass = stringAnalyzer3.TokenOpenBracket()
-        val tokenCloseBracketClass = stringAnalyzer3.SingleTokenOptional(stringAnalyzer3.TokenCloseBracket())
+        val tokenCloseBracketClass = stringAnalyzer3.TokenCloseBracket()
 
-        // Variables members declarations
-        val tokenMemberVarType1 = stringAnalyzer3.TokenName()
-        val tokenMemberVarName1 = stringAnalyzer3.TokenName()
+        // Variables members declarations (supports array types e.g. double[] x = new double[10];)
+        val tokenMemberVarType1 = stringAnalyzer3.TokenType2()
+        val tokenMemberVarName1 = stringAnalyzer3.TokenName2()
         val tokenMemberVarEquals1 = stringAnalyzer3.TokenEquals()
         val tokenMemberExpression1 = stringAnalyzer3.TokenExpression1()
         val tokenMemberVarSemiColon1 = stringAnalyzer3.TokenSemiColon()
 
-        val tokenMemberVarType2 = stringAnalyzer3.TokenName()
-        val tokenMemberVarName2 = stringAnalyzer3.TokenName()
+        val tokenMemberVarType2 = stringAnalyzer3.TokenType2()
+        val tokenMemberVarName2 = stringAnalyzer3.TokenName2()
         val tokenMemberVarSemiColon2 = stringAnalyzer3.TokenSemiColon()
 
         tokenMemberVarType1.addToken(tokenMemberVarName1)
@@ -195,13 +159,21 @@ class TestStringAnalyzer9 {
         tokenMemberVarType2.addToken(tokenMemberVarName2)
         tokenMemberVarName2.addToken(tokenMemberVarSemiColon2)
 
-        // Method's instructions
-        val tokenMemberMethodVarType1 = stringAnalyzer3.TokenQualifiedName()
-        val tokenMemberMethodVarName1 = stringAnalyzer3.TokenName()
+        // Return instruction: return [expr];
+        val tokenReturnKeyword = stringAnalyzer3.TokenKeyword("return")
+        val tokenReturnExprInner = stringAnalyzer3.TokenExpression1()
+        val tokenReturnExpr = stringAnalyzer3.SingleTokenOptional(tokenReturnExprInner)
+        val tokenReturnSemiColon = stringAnalyzer3.TokenSemiColon()
+        tokenReturnKeyword.addToken(tokenReturnExpr)
+        tokenReturnExpr.addToken(tokenReturnSemiColon)
+
+        // Method's instructions (with array types and optional array-element assignment target)
+        val tokenMemberMethodVarType1 = stringAnalyzer3.TokenType2()
+        val tokenMemberMethodVarName1 = stringAnalyzer3.TokenName2()
         val tokenMethodSemiColonVar1 = stringAnalyzer3.TokenSemiColon()
 
-        val tokenMemberMethodVarType2 = stringAnalyzer3.TokenQualifiedName()
-        val tokenMemberMethodVarName2 = stringAnalyzer3.TokenName()
+        val tokenMemberMethodVarType2 = stringAnalyzer3.TokenType2()
+        val tokenMemberMethodVarName2 = stringAnalyzer3.TokenName2()
         val tokenMemberMethodVarEquals2 = stringAnalyzer3.TokenEquals()
         val tokenMemberMethodExpression2 = stringAnalyzer3.TokenExpression1()
         val tokenMethodSemiColonVar2 = stringAnalyzer3.TokenSemiColon()
@@ -209,31 +181,33 @@ class TestStringAnalyzer9 {
         val tokenMemberMethodExpression3 = stringAnalyzer3.TokenExpression1()
         val tokenMethodSemiColonVar3 = stringAnalyzer3.TokenSemiColon()
 
-        val tokenMemberMethodVarName4 = stringAnalyzer3.TokenName()
+        val tokenMemberMethodVarName4 = stringAnalyzer3.TokenName2()
+        val tokenAssignIndexExpr4 = stringAnalyzer3.TokenExpression2(false)
+        val tokenAssignArraySuffix4 = stringAnalyzer3.SingleTokenOptional(
+            stringAnalyzer3.SingleTokenMandatory(
+                stringAnalyzer3.TokenString("["),
+                tokenAssignIndexExpr4,
+                stringAnalyzer3.TokenString("]")
+            )
+        )
         val tokenMemberMethodVarEquals4 = stringAnalyzer3.TokenEquals()
         val tokenMemberMethodExpression4 = stringAnalyzer3.TokenExpression1()
         val tokenMethodSemiColonVar4 = stringAnalyzer3.TokenSemiColon()
 
-        val tokenType5woEquals = stringAnalyzer3.TokenName()
-        val tokenName5woEquals = stringAnalyzer3.TokenName()
-        val tokenSemiColon5woEquals = stringAnalyzer3.TokenSemiColon()
+        // Variant without end semicolon ";" (for-loop init and increment clauses)
+        val tokenMemberMethodVarType1wo = stringAnalyzer3.TokenType2()
+        val tokenMemberMethodVarName1wo = stringAnalyzer3.TokenName2()
 
-        //Variant without end semicolon ";"
-        // Method's instructions
-        val tokenMemberMethodVarType1wo = stringAnalyzer3.TokenName()
-        val tokenMemberMethodVarName1wo = stringAnalyzer3.TokenName()
-
-        val tokenMemberMethodVarType2wo = stringAnalyzer3.TokenName()
-        val tokenMemberMethodVarName2wo = stringAnalyzer3.TokenName()
+        val tokenMemberMethodVarType2wo = stringAnalyzer3.TokenType2()
+        val tokenMemberMethodVarName2wo = stringAnalyzer3.TokenName2()
         val tokenMemberMethodVarEquals2wo = stringAnalyzer3.TokenEquals()
-        val tokenMemberMethodExpression2wo = stringAnalyzer3.TokenExpression2()
+        val tokenMemberMethodExpression2wo = stringAnalyzer3.TokenExpression2(false)
 
-        val tokenMemberMethodExpression3wo = stringAnalyzer3.TokenExpression2()
+        val tokenMemberMethodExpression3wo = stringAnalyzer3.TokenExpression2(false)
 
-        val tokenMemberMethodVarName4wo = stringAnalyzer3.TokenName()
+        val tokenMemberMethodVarName4wo = stringAnalyzer3.TokenName2()
         val tokenMemberMethodVarEquals4wo = stringAnalyzer3.TokenEquals()
-        val tokenMemberMethodExpression4wo = stringAnalyzer3.TokenExpression2()
-
+        val tokenMemberMethodExpression4wo = stringAnalyzer3.TokenExpression2(false)
 
         tokenMemberMethodVarType1wo.addToken(tokenMemberMethodVarName1wo)
 
@@ -243,43 +217,6 @@ class TestStringAnalyzer9 {
 
         tokenMemberMethodVarName4wo.addToken(tokenMemberMethodVarEquals4wo)
         tokenMemberMethodVarEquals4wo.addToken(tokenMemberMethodExpression4wo)
-
-        class ActionTokenSemiColonInstruction(token: StringAnalyzer3.Token?) : Action3(token) {
-            override fun action(): Boolean {
-                val instructions = stringAnalyzer3.construct.currentInstructions
-                val instruction = Instruction()
-                if (tokenMemberMethodVarType1.name != null) {
-                    instruction.type = tokenMemberMethodVarType1.name
-                }
-                if (tokenMemberMethodVarType2.name != null) {
-                    instruction.type = tokenMemberMethodVarType2.name
-                }
-                if (tokenMemberMethodVarName1.name != null) {
-                    instruction.name = tokenMemberMethodVarName1.name
-                }
-                if (tokenMemberMethodVarName2.name != null) {
-                    instruction.name = tokenMemberMethodVarName2.name
-                    instruction.expression.leftHand = tokenMemberMethodVarName2.name
-                }
-                if (tokenMemberMethodVarName4.name != null) {
-                    instruction.name = tokenMemberMethodVarName4.name
-                    instruction.expression.leftHand = tokenMemberMethodVarName2.name
-                }
-                if (tokenMemberMethodExpression2.expression != null) {
-                    instruction.expression.expression = tokenMemberMethodExpression2.expression
-                }
-                if (tokenMemberMethodExpression4.expression != null) {
-                    instruction.expression.expression = tokenMemberMethodExpression4.expression
-                }
-                instructions.instructionList.add(instruction)
-                return true
-            }
-
-        }
-        ActionTokenSemiColonInstruction(tokenMethodSemiColonVar1)
-        ActionTokenSemiColonInstruction(tokenMethodSemiColonVar2)
-        ActionTokenSemiColonInstruction(tokenMethodSemiColonVar3)
-        ActionTokenSemiColonInstruction(tokenMethodSemiColonVar4)
 
         tokenMemberMethodVarType2.addToken(tokenMemberMethodVarName2)
         tokenMemberMethodVarName2.addToken(tokenMemberMethodVarEquals2)
@@ -291,90 +228,47 @@ class TestStringAnalyzer9 {
 
         tokenMemberMethodExpression3.addToken(tokenMethodSemiColonVar3)
 
-        tokenMemberMethodVarName4.addToken(tokenMemberMethodVarEquals4)
+        tokenMemberMethodVarName4.addToken(tokenAssignArraySuffix4)
+        tokenAssignArraySuffix4.addToken(tokenMemberMethodVarEquals4)
         tokenMemberMethodVarEquals4.addToken(tokenMemberMethodExpression4)
         tokenMemberMethodExpression4.addToken(tokenMethodSemiColonVar4)
 
-
         val tokenMemberVar = stringAnalyzer3.SingleTokenExclusiveXor(
             tokenMemberVarType1,
-            tokenMemberVarType2,
-            //tokenMemberMethodExpression3,
-            //tokenMemberMethodVarName4,
-            //tokenMethodSemiColonVar5/*, tokenType5woEquals*/
+            tokenMemberVarType2
         )
 
-        val tokenMemberMethodType = stringAnalyzer3.TokenQualifiedName()
-        val tokenMemberMethodName = stringAnalyzer3.TokenName()
+        val tokenMemberMethodType = stringAnalyzer3.TokenType2()
+        val tokenMemberMethodName = stringAnalyzer3.TokenName2()
 
-        // Arguments' list
+        // Arguments' list: () or (Type a, Type b, ...)
         val tokenOpenParenthesizedMethodParameter = stringAnalyzer3.TokenOpenParenthesized()
-        //tokenOpenParenthesizedMethodParameter.fireOnTrue(true)
-        /*val tokenComaMethodParameter1 = stringAnalyzer3.TokenComa()
-        val tokenQualifiedNameMethodParameter1 = stringAnalyzer3.TokenName()
-        val tokenNameMethodParameter1 = stringAnalyzer3.TokenName()
-
-        //val tokenComaMethodParameter2 = stringAnalyzer3.TokenComa()
-        val tokenQualifiedNameMethodParameter2 = stringAnalyzer3.TokenName()
-        val tokenNameMethodParameter2 = stringAnalyzer3.TokenName()
-
-        val tokenCloseParenthesizedMethodParameter = stringAnalyzer3.TokenCloseParenthesized()
-
-
-        val multiTokenOptionalMethodParameter2 = stringAnalyzer3.MultiTokenMandatory(
-            tokenComaMethodParameter1, tokenQualifiedNameMethodParameter1, tokenNameMethodParameter1
-        )
-        val multiTokenOptionalMethodParameter1 = stringAnalyzer3.MultiTokenMandatory(
-            tokenQualifiedNameMethodParameter2, tokenNameMethodParameter2
-        )
-
-        val multiTokenOptionalMethodParameter = stringAnalyzer3.MultiTokenInclusiveXor(
-            multiTokenOptionalMethodParameter1, multiTokenOptionalMethodParameter2
-        )
-
-        tokenOpenParenthesizedMethodParameter.addToken(multiTokenOptionalMethodParameter)
-        multiTokenOptionalMethodParameter.addToken(tokenCloseParenthesizedMethodParameter)
-        //multiTokenOptionalMethodParameter2.addToken(tokenCloseParenthesizedMethodParameter)//???
-        val tokenOpenBracketMethod = stringAnalyzer3.TokenOpenBracket()
-        */
-
-        // Replace : 1 ()  2 (double a) 3 (double a, ...)
-        val oneArgumentOption1 = stringAnalyzer3.TokenQualifiedName()
-        val oneArgumentOption2 = stringAnalyzer3.TokenName()
+        val oneArgumentOption1 = stringAnalyzer3.TokenType2()
+        val oneArgumentOption2 = stringAnalyzer3.TokenName2()
         val oneArgumentOption = stringAnalyzer3.SingleTokenMandatory(oneArgumentOption1, oneArgumentOption2)
 
-        val multipleArgumentsOption1 = stringAnalyzer3.TokenQualifiedName()
-        val multipleArgumentsOption2 = stringAnalyzer3.TokenName()
+        val multipleArgumentsOption1 = stringAnalyzer3.TokenType2()
+        val multipleArgumentsOption2 = stringAnalyzer3.TokenName2()
         val multipleArgumentsOption3 = stringAnalyzer3.TokenComa()
-        val multipleArgumentsOption5 = stringAnalyzer3.MultiTokenMandatory(
+        val multipleArgumentsOptionItem = stringAnalyzer3.SingleTokenMandatory(
             multipleArgumentsOption3,
             multipleArgumentsOption1,
-            multipleArgumentsOption2,
+            multipleArgumentsOption2
         )
-        val multipleArgumentsOption = stringAnalyzer3.SingleTokenMandatory(multipleArgumentsOption5)
-        multipleArgumentsOption5.addToken(multipleArgumentsOption)
-        val optionsParenthesizedToken =
-            stringAnalyzer3.SingleTokenMandatory(
-                stringAnalyzer3.MultiTokenOptional(
-                    oneArgumentOption,
-                    stringAnalyzer3.SingleTokenExclusiveXor(
-                        multipleArgumentsOption
-                    )
-                )
-            )
+        val multipleArgumentsOption = stringAnalyzer3.MultiTokenOptional(multipleArgumentsOptionItem)
+        val optionsParenthesizedToken = stringAnalyzer3.SingleTokenOptional(
+            stringAnalyzer3.SingleTokenMandatory(oneArgumentOption, multipleArgumentsOption)
+        )
 
         val tokenCloseParenthesizedMethodParameter = stringAnalyzer3.TokenCloseParenthesized()
-//        multipleArgumentsOption1.addToken(multipleArgumentsOption2)
-//        multipleArgumentsOption2.addToken(multipleArgumentsOption3)
         tokenMemberMethodName.addToken(tokenOpenParenthesizedMethodParameter)
         tokenOpenParenthesizedMethodParameter.addToken(optionsParenthesizedToken)
         optionsParenthesizedToken.addToken(tokenCloseParenthesizedMethodParameter)
 
         class ActionTokenOpenParenthesizedMethodParameter(token: StringAnalyzer3.Token?) : Action3(token) {
-
             override fun action(): Boolean {
-                //if (token.isSuccessful) {
                 if (tokenMemberMethodType.name != null && tokenMemberMethodName.name != null) {
+                    stringAnalyzer3.construct.currentMethod = Method()
                     stringAnalyzer3.construct.currentMethod.ofClass = Variable()
                     stringAnalyzer3.construct.currentMethod.ofClass.classStr = tokenMemberMethodType.name
                     stringAnalyzer3.construct.currentMethod.name = tokenMemberMethodName.name
@@ -384,24 +278,22 @@ class TestStringAnalyzer9 {
                     }
                     stringAnalyzer3.construct.pushInstructions(stringAnalyzer3.construct.currentMethod.instructions)
                 }
-                //}
                 return true
             }
         }
-
         ActionTokenOpenParenthesizedMethodParameter(tokenOpenParenthesizedMethodParameter)
 
         class ActionParamType(token: StringAnalyzer3.Token?) : Action3(token) {
             override fun action(): Boolean {
-                if (token.isSuccessful) {
-                    val name = (token as StringAnalyzer3.TokenQualifiedName).name
+                val t = token
+                if (t != null && t.isSuccessful && t is StringAnalyzerJava2.TokenType2) {
+                    val name = t.name
                     if (name != null) {
                         val parameterList = stringAnalyzer3.construct.currentMethod.parameterList
-                        parameterList.add(Variable())
-                        if (parameterList.size > 0) {
-                            parameterList[parameterList.size - 1].classStr = name
-                            (token as StringAnalyzer3.TokenQualifiedName).name = null
-                        }
+                        val v = Variable()
+                        v.classStr = name
+                        parameterList.add(v)
+                        t.name = null
                     }
                 }
                 return true
@@ -410,20 +302,21 @@ class TestStringAnalyzer9 {
 
         class ActionParamName(token: StringAnalyzer3.Token?) : Action3(token) {
             override fun action(): Boolean {
-                if (token.isSuccessful) {
-                    val name = (token as StringAnalyzer3.TokenName).name
+                val t = token
+                if (t != null && t.isSuccessful && t is StringAnalyzer3.TokenName) {
+                    val name = t.name
                     if (name != null) {
                         val parameterList = stringAnalyzer3.construct.currentMethod.parameterList
-                        if (parameterList.size == 0)
+                        if (parameterList.isEmpty()) {
                             parameterList.add(Variable())
+                        }
                         parameterList[parameterList.size - 1].name = name
-                        (token as StringAnalyzer3.TokenName).name = null
+                        t.name = null
                     }
                 }
                 return true
             }
         }
-
 
         ActionParamType(multipleArgumentsOption1)
         ActionParamType(oneArgumentOption1)
@@ -433,34 +326,24 @@ class TestStringAnalyzer9 {
         class ActionVarType(token: StringAnalyzer3.Token?) : Action3(token) {
             override fun action(): Boolean {
                 if (token.isSuccessful) {
-
-                    var name: String? = null
+                    var typeName: String? = null
+                    var varName: String? = null
                     if (token == tokenMemberVarSemiColon1 && tokenMemberVarType1.name != null) {
-                        name = tokenMemberVarType1.name
+                        typeName = tokenMemberVarType1.name
+                        varName = tokenMemberVarName1.name
                         tokenMemberVarType1.name = null
-                    } else if (token == tokenMemberVarSemiColon2 && tokenMemberVarType2.name != null) {
-                        name = tokenMemberVarType2.name
-                        tokenMemberVarType2.name = null
-                    }
-
-                    if (name != null) {
-                        val parameterList = stringAnalyzer3.construct.currentClass.variableList
-                        val variable = Variable()
-                        parameterList.add(variable)
-                        variable.classStr = name
-                    }
-                    name = null
-                    if (token == tokenMemberVarSemiColon1) {
-                        name = tokenMemberVarName1.name
                         tokenMemberVarName1.name = null
-                    } else if (token == tokenMemberVarSemiColon2) {
-                        name = tokenMemberVarName2.name
+                    } else if (token == tokenMemberVarSemiColon2 && tokenMemberVarType2.name != null) {
+                        typeName = tokenMemberVarType2.name
+                        varName = tokenMemberVarName2.name
+                        tokenMemberVarType2.name = null
                         tokenMemberVarName2.name = null
                     }
-                    if (name != null) {
-                        val parameterList = stringAnalyzer3.construct.currentClass.variableList
-                        val variable = parameterList.get(parameterList.size - 1)// Variable()
-                        variable.name = name
+                    if (typeName != null) {
+                        val variable = Variable()
+                        variable.classStr = typeName
+                        variable.name = varName
+                        stringAnalyzer3.construct.currentClass.variableList.add(variable)
                     }
                 }
                 return true
@@ -470,174 +353,103 @@ class TestStringAnalyzer9 {
         ActionVarType(tokenMemberVarSemiColon2)
 
         tokenMemberMethodType.addToken(tokenMemberMethodName)
-        tokenMemberMethodName.addToken(tokenOpenParenthesizedMethodParameter)
 
-        val tokenIf = stringAnalyzer3.TokenString("if")
-        val tokenIfWoElse = stringAnalyzer3.TokenString("if")
+        val tokenIf = stringAnalyzer3.TokenKeyword("if")
+        val tokenElse = stringAnalyzer3.TokenKeyword("else")
+        val tokenWhile = stringAnalyzer3.TokenKeyword("while")
+        val tokenDo = stringAnalyzer3.TokenKeyword("do")
+        val tokenForVariantColon = stringAnalyzer3.TokenKeyword("for")
+        val tokenForVariantSemiColon = stringAnalyzer3.TokenKeyword("for")
 
-        val tokenElse = stringAnalyzer3.TokenString("else")
-
-        val tokenWhile = stringAnalyzer3.TokenString("while")
-        val tokenDo = stringAnalyzer3.TokenString("do")
-
-        val tokenForVariantColon = stringAnalyzer3.TokenString("for")
-        val tokenForVariantSemiColon = stringAnalyzer3.TokenString("for")
-        val tokenForEach = stringAnalyzer3.TokenString("forEach")
-
-        // Array type declaration
-        val tokenDeclarationVarType2: StringAnalyzer3.Token = stringAnalyzer3.TokenName2()
-        val tokenDeclarationVarName2: StringAnalyzer3.Token = stringAnalyzer3.TokenName2()
-        val tokenBracketDeclarationVar1: StringAnalyzer3.Token = stringAnalyzer3.TokenString("[")
-        val tokenBracketDeclarationVar2: StringAnalyzer3.Token = stringAnalyzer3.TokenString("]")
-        val tokenBracketDeclarationVar3: StringAnalyzer3.Token = stringAnalyzer3.TokenString("[")
-        val tokenBracketDeclarationVar4: StringAnalyzer3.Token = stringAnalyzer3.TokenString("]")
-        val tokenBracketAfterType = stringAnalyzer3.SingleTokenOptional(tokenBracketDeclarationVar1)
-        val tokenBracketAfterName = stringAnalyzer3.SingleTokenOptional(tokenBracketDeclarationVar3)
-        val tokenEqualsAssignment = stringAnalyzer3.TokenEquals()
-        val tokenBracketAfterDeclarationEquals = stringAnalyzer3.SingleTokenOptional(stringAnalyzer3.TokenString("="))
-        val tokenBracketAfterDeclarationSemiColon =
-            stringAnalyzer3.SingleTokenOptional(stringAnalyzer3.TokenSemiColon())
-        val tokenAssignmentOrDeclaration = stringAnalyzer3.SingleTokenExclusiveXor(
-            tokenBracketAfterDeclarationEquals, tokenBracketAfterDeclarationSemiColon
-        )
-        stringAnalyzer3.SingleTokenOptional(stringAnalyzer3.TokenSemiColon())
-        val singleTokenOptionalBracketVarDeclType = stringAnalyzer3.SingleTokenOptional(
-            stringAnalyzer3.MultiTokenMandatory(
-                tokenBracketDeclarationVar1,
-                tokenBracketDeclarationVar2
-            )
-        )
-        val singleTokenOptionalBracketVarDeclName = stringAnalyzer3.SingleTokenOptional(
-            stringAnalyzer3.MultiTokenMandatory(
-                tokenBracketDeclarationVar3,
-                tokenBracketDeclarationVar4
-            )
-        )
-        //val tokenGeneralExpression = stringAnalyzer3.TokenExpression1()
-
-        //tokenBracketAfterDeclarationEquals.addToken(tokenGeneralExpression)
-
-
-        // Call a method in an expression or chaining methods' call
-        val tokenMethodCall: StringAnalyzer3.Token? = stringAnalyzer3.TokenMethodCall()
-
-        // Call a constructor in an expression or chaining methods' call
-        val tokenConstructorCall: StringAnalyzer3.Token? = stringAnalyzer3.TokenConstructorCall()
         val instruction = stringAnalyzer3.MultiTokenExclusiveXor(
-            // Test keywords first.
-            stringAnalyzer3.SingleTokenExclusiveXor(tokenIf, tokenIfWoElse),
-            /*tokenCallMethod,*/ tokenDo,
+            tokenIf,
+            tokenDo,
             tokenWhile,
             tokenForVariantColon,
             tokenForVariantSemiColon,
+            tokenReturnKeyword,
             tokenMemberMethodVarType1,
             tokenMemberMethodVarType2,
-            tokenMemberMethodExpression3,
             tokenMemberMethodVarName4,
-            stringAnalyzer3.TokenSemiColon(),////////////////////////
+            tokenMemberMethodExpression3,
+            stringAnalyzer3.TokenSemiColon()
         )
         val instructionIncr = stringAnalyzer3.SingleTokenExclusiveXor(
-            tokenMemberMethodExpression3wo,
             tokenMemberMethodVarType2wo,
             tokenMemberMethodVarType1wo,
-            tokenMemberMethodVarName4wo
+            tokenMemberMethodVarName4wo,
+            tokenMemberMethodExpression3wo
         )
-        // Instructions
+
         val tokenSingleInstructionIf = stringAnalyzer3.SingleTokenMandatory(instruction)
-        val tokenSingleInstructionIfWoElse = stringAnalyzer3.SingleTokenMandatory(instruction)//.copy(instruction)
-        val tokenSingleInstructionVariantSemiColon1 =
-            stringAnalyzer3.SingleTokenMandatory(instructionIncr)//.copy(instructionIncr)
-        val tokenSingleInstructionVariantSemiColon2 =
-            stringAnalyzer3.SingleTokenMandatory(instructionIncr)//.copy(instructionIncr)
-        val tokenSingleInstructionElse = stringAnalyzer3.SingleTokenMandatory(instruction)//.copy(instruction)
-        val tokenSingleInstructionDo = stringAnalyzer3.SingleTokenMandatory(instruction)//.copy(instruction)
-        val tokenSingleInstructionWhile = stringAnalyzer3.SingleTokenMandatory(instruction)//.copy(instruction)
-        val tokenSingleInstructionForVariantSemiColon =
-            stringAnalyzer3.SingleTokenMandatory(instruction)//.copy(instruction)
+        val tokenSingleInstructionVariantSemiColon1 = stringAnalyzer3.SingleTokenMandatory(instructionIncr)
+        val tokenSingleInstructionVariantSemiColon2 = stringAnalyzer3.SingleTokenMandatory(instructionIncr)
+        val tokenSingleInstructionElse = stringAnalyzer3.SingleTokenMandatory(instruction)
+        val tokenSingleInstructionWhile = stringAnalyzer3.SingleTokenMandatory(instruction)
+        val tokenSingleInstructionForVariantSemiColon = stringAnalyzer3.SingleTokenMandatory(instruction)
         val tokenSingleInstructionForVariantColon = stringAnalyzer3.SingleTokenMandatory(instruction)
+
         val tokenMultiMembersInstructions = stringAnalyzer3.MultiTokenExclusiveXor(instruction)
         val tokenMultiMembersInstructionsWhile = stringAnalyzer3.MultiTokenExclusiveXor(instruction)
         val tokenMultiMembersInstructionsIf = stringAnalyzer3.MultiTokenExclusiveXor(instruction)
-        val tokenMultiMembersInstructionsIfWoElse = stringAnalyzer3.MultiTokenExclusiveXor(instruction)
-        val tokenMultiMembersInstructionsForVariantSemiColon1 = stringAnalyzer3.MultiTokenExclusiveXor(instructionIncr)
-        val tokenMultiMembersInstructionsForVariantSemiColon2 = stringAnalyzer3.MultiTokenExclusiveXor(instructionIncr)
         val tokenMultiMembersInstructionsElse = stringAnalyzer3.MultiTokenExclusiveXor(instruction)
         val tokenMultiMembersInstructionsDo = stringAnalyzer3.MultiTokenExclusiveXor(instruction)
         val tokenMultiMembersInstructionsForVariantSemiColon = stringAnalyzer3.MultiTokenExclusiveXor(instruction)
         val tokenMultiMembersInstructionsForVariantColon = stringAnalyzer3.MultiTokenExclusiveXor(instruction)
-        val instructionBlockIncr = stringAnalyzer3.MultiTokenExclusiveXor(instructionIncr)
-        // End of Instructions
 
         val tokenOpenBracketMethod = stringAnalyzer3.TokenOpenBracket()
         val tokenCloseBracketMethod = stringAnalyzer3.TokenCloseBracket()
+        val optionalMethodInstructions = stringAnalyzer3.SingleTokenOptional(tokenMultiMembersInstructions)
 
         tokenCloseParenthesizedMethodParameter.addToken(tokenOpenBracketMethod)
-        tokenOpenBracketMethod.addToken(stringAnalyzer3.SingleTokenOptional(tokenMultiMembersInstructions))
-        tokenMultiMembersInstructions.addToken(tokenCloseBracketMethod)
+        tokenOpenBracketMethod.addToken(optionalMethodInstructions)
+        optionalMethodInstructions.addToken(tokenCloseBracketMethod)
 
-        // Instructions' flow controls (if-else, while, do while, for-i, for-:, switch)
-
-        // Block without controls
-        val instructionBlockOpenBracket = stringAnalyzer3.TokenOpenBracket()
-        val instructionBlockCloseBracket = stringAnalyzer3.TokenCloseBracket()
-        val instructionBlockMethod = stringAnalyzer3.SingleTokenMandatory(
-            stringAnalyzer3.TokenOpenBracket(), tokenMultiMembersInstructions, stringAnalyzer3.TokenCloseBracket()
-        )
         val instructionBlockWhile = stringAnalyzer3.SingleTokenMandatory(
-            instructionBlockOpenBracket, tokenMultiMembersInstructionsWhile, instructionBlockCloseBracket
+            stringAnalyzer3.TokenOpenBracket(),
+            stringAnalyzer3.SingleTokenOptional(tokenMultiMembersInstructionsWhile),
+            stringAnalyzer3.TokenCloseBracket()
         )
         val instructionBlockIf = stringAnalyzer3.SingleTokenMandatory(
-            instructionBlockOpenBracket, tokenMultiMembersInstructionsIf, instructionBlockCloseBracket
-        )
-
-        val instructionBlockIfWoElse = stringAnalyzer3.SingleTokenMandatory(
-            instructionBlockOpenBracket, tokenMultiMembersInstructionsIfWoElse, instructionBlockCloseBracket
-        )
-        val instructionIncrForVariantSemiColon1 = stringAnalyzer3.SingleTokenMandatory(
-            instructionBlockOpenBracket, tokenMultiMembersInstructionsForVariantSemiColon1, instructionBlockCloseBracket
-        )
-        val instructionIncrForVariantSemiColon2 = stringAnalyzer3.SingleTokenMandatory(
-            instructionBlockOpenBracket, tokenMultiMembersInstructionsForVariantSemiColon2, instructionBlockCloseBracket
+            stringAnalyzer3.TokenOpenBracket(),
+            stringAnalyzer3.SingleTokenOptional(tokenMultiMembersInstructionsIf),
+            stringAnalyzer3.TokenCloseBracket()
         )
         val instructionBlockElse = stringAnalyzer3.SingleTokenMandatory(
-            instructionBlockOpenBracket, tokenMultiMembersInstructionsElse, instructionBlockCloseBracket
+            stringAnalyzer3.TokenOpenBracket(),
+            stringAnalyzer3.SingleTokenOptional(tokenMultiMembersInstructionsElse),
+            stringAnalyzer3.TokenCloseBracket()
         )
         val instructionBlockForVariantColon = stringAnalyzer3.SingleTokenMandatory(
-            instructionBlockOpenBracket, tokenMultiMembersInstructionsForVariantColon, instructionBlockCloseBracket
+            stringAnalyzer3.TokenOpenBracket(),
+            stringAnalyzer3.SingleTokenOptional(tokenMultiMembersInstructionsForVariantColon),
+            stringAnalyzer3.TokenCloseBracket()
         )
         val instructionBlockForVariantSemiColon = stringAnalyzer3.SingleTokenMandatory(
-            instructionBlockOpenBracket, tokenMultiMembersInstructionsForVariantSemiColon, instructionBlockCloseBracket
+            stringAnalyzer3.TokenOpenBracket(),
+            stringAnalyzer3.SingleTokenOptional(tokenMultiMembersInstructionsForVariantSemiColon),
+            stringAnalyzer3.TokenCloseBracket()
         )
         val instructionBlockDo = stringAnalyzer3.SingleTokenMandatory(
-            instructionBlockOpenBracket, tokenMultiMembersInstructionsDo, instructionBlockCloseBracket
+            stringAnalyzer3.TokenOpenBracket(),
+            stringAnalyzer3.SingleTokenOptional(tokenMultiMembersInstructionsDo),
+            stringAnalyzer3.TokenCloseBracket()
         )
-        // Logical expression
-        val logicalExpressionExpression = stringAnalyzer3.TokenLogicalExpression1()
-        val logicalExpressionIf = stringAnalyzer3.SingleTokenMandatory(logicalExpressionExpression)
-        val logicalExpressionIfWoElse = stringAnalyzer3.SingleTokenMandatory(logicalExpressionExpression)
 
-
-        val logicalExpressionWhile = stringAnalyzer3.SingleTokenMandatory(logicalExpressionExpression)
-        val logicalExpressionDo = stringAnalyzer3.SingleTokenMandatory(logicalExpressionExpression)
-
-        // if flow control
+        // Parenthesized condition tokens: TokenLogicalExpression captures "(cond)" cleanly
+        val logicalExpressionIfToken = stringAnalyzer3.TokenLogicalExpression()
+        val logicalExpressionIf = stringAnalyzer3.SingleTokenMandatory(logicalExpressionIfToken)
+        val logicalExpressionWhileToken = stringAnalyzer3.TokenLogicalExpression()
+        val logicalExpressionWhile = stringAnalyzer3.SingleTokenMandatory(logicalExpressionWhileToken)
+        val logicalExpressionDoToken = stringAnalyzer3.TokenLogicalExpression()
+        val logicalExpressionDo = stringAnalyzer3.SingleTokenMandatory(logicalExpressionDoToken)
 
         val instructionsIf = stringAnalyzer3.SingleTokenExclusiveXor(
             instructionBlockIf, tokenSingleInstructionIf
         )
-        val instructionsIfWoElse = stringAnalyzer3.SingleTokenExclusiveXor(
-            instructionBlockIfWoElse, tokenSingleInstructionIfWoElse
-        )
-        val instructionsWoSemiColonForVariantSemiColon1 = stringAnalyzer3.SingleTokenExclusiveXor(
-            instructionIncrForVariantSemiColon1, tokenSingleInstructionVariantSemiColon1
-        )
-        val instructionsWoSemiColonForVariantSemiColon2 = stringAnalyzer3.SingleTokenExclusiveXor(
-            instructionIncrForVariantSemiColon2, tokenSingleInstructionVariantSemiColon2
-        )
         val instructionsForVariantColon = stringAnalyzer3.SingleTokenExclusiveXor(
             instructionBlockForVariantColon, tokenSingleInstructionForVariantColon
         )
-
         val instructionsElse = stringAnalyzer3.SingleTokenExclusiveXor(
             instructionBlockElse, tokenSingleInstructionElse
         )
@@ -645,32 +457,30 @@ class TestStringAnalyzer9 {
             instructionBlockWhile, tokenSingleInstructionWhile
         )
         val instructionsDo = stringAnalyzer3.SingleTokenExclusiveXor(
-            instructionBlockDo, tokenSingleInstructionDo
+            instructionBlockDo, stringAnalyzer3.SingleTokenMandatory(instruction)
         )
         val instructionsForVariantSemiColon = stringAnalyzer3.SingleTokenExclusiveXor(
-            tokenSingleInstructionForVariantSemiColon, instructionBlockForVariantSemiColon
+            instructionBlockForVariantSemiColon, tokenSingleInstructionForVariantSemiColon
         )
 
         tokenIf.addToken(logicalExpressionIf)
         logicalExpressionIf.addToken(instructionsIf)
-        instructionsIf.addToken(stringAnalyzer3.SingleTokenOptional(tokenElse))
         tokenElse.addToken(instructionsElse)
-
-        tokenIfWoElse.addToken(logicalExpressionIfWoElse)
-        logicalExpressionIfWoElse.addToken(instructionsIfWoElse)
-
-
-        //tokenCloseParenthesizedMethodParameter.addToken(instructionBlockMethod)
+        instructionsIf.addToken(stringAnalyzer3.SingleTokenOptional(tokenElse))
 
         tokenWhile.addToken(logicalExpressionWhile)
         logicalExpressionWhile.addToken(instructionsWhile)
 
+        val tokenWhileDo = stringAnalyzer3.TokenKeyword("while")
+        val tokenSemiColonDo = stringAnalyzer3.TokenSemiColon()
+        tokenDo.addToken(instructionsDo)
+        instructionsDo.addToken(tokenWhileDo)
+        tokenWhileDo.addToken(logicalExpressionDo)
+        logicalExpressionDo.addToken(tokenSemiColonDo)
 
-        //tokenDo.addToken(logicalExpressionDo)
-        //logicalExpressionDo.addToken(instructionsWhile)
         val tokenOpenParenthesizedForColon = stringAnalyzer3.TokenOpenParenthesized()
-        val tokenTypeForColon = stringAnalyzer3.TokenName()
-        val tokenNameForColon = stringAnalyzer3.TokenName()
+        val tokenTypeForColon = stringAnalyzer3.TokenType2()
+        val tokenNameForColon = stringAnalyzer3.TokenName2()
         val tokenColonForColon = stringAnalyzer3.TokenString(":")
         val tokenExpressionForColon = stringAnalyzer3.TokenExpression1()
         val tokenCloseParenthesizedForColon = stringAnalyzer3.TokenCloseParenthesized()
@@ -681,7 +491,6 @@ class TestStringAnalyzer9 {
         tokenColonForColon.addToken(tokenExpressionForColon)
         tokenExpressionForColon.addToken(tokenCloseParenthesizedForColon)
         tokenCloseParenthesizedForColon.addToken(instructionsForVariantColon)
-
 
         val tokenOpenParenthesizedForSemiColon = stringAnalyzer3.TokenOpenParenthesized()
         val tokenSemiColonFor11SemiColon = stringAnalyzer3.TokenString(";")
@@ -698,160 +507,120 @@ class TestStringAnalyzer9 {
         tokenSingleInstructionVariantSemiColon2.addToken(tokenCloseParenthesizedForSemiColon)
         tokenCloseParenthesizedForSemiColon.addToken(instructionsForVariantSemiColon)
 
+        class ActionReturn(token: StringAnalyzer3.Token) : Action3(token) {
+            override fun action(): Boolean {
+                if (token.isSuccessful && stringAnalyzer3.construct.currentInstructions != null) {
+                    val instructionRet = Instruction()
+                    instructionRet.name = "return"
+                    instructionRet.expression.expression = tokenReturnExprInner.expression ?: ""
+                    tokenReturnExprInner.expression = null
+                    stringAnalyzer3.construct.currentInstructions.instructionList.add(instructionRet)
+                }
+                return true
+            }
+        }
+        ActionReturn(tokenReturnSemiColon)
 
         class ActionExpressionType(token: StringAnalyzer3.Token) : Action3(token) {
             override fun action(): Boolean {
-                if (token.isSuccessful) {
-                    if (stringAnalyzer3.construct.currentInstructions != null) {
-                        val instructions = stringAnalyzer3.construct.currentInstructions.instructionList
-                        if (token == tokenMethodSemiColonVar1) {
-                            if (tokenMemberMethodVarType1.name != null) {
-                                val name = tokenMemberMethodVarType1.name
-                                //tokenMemberMethodVarType1.name = null
-                                instructions.add(Instruction())
-                                val get = instructions.get(instructions.size - 1)
-                                (get as Instruction).setType(name)
-                                tokenMemberMethodVarType1.name = null
-                            }
-                            if (tokenMemberMethodVarName1.name != null) {
-                                val name = tokenMemberMethodVarName1.name
-                                val get = instructions.get(instructions.size - 1) as Instruction
-                                get.setName(name)
-                                get.expression.leftHand = name
-                                tokenMemberMethodVarName1.name = null
-                            }
+                if (token.isSuccessful && stringAnalyzer3.construct.currentInstructions != null) {
+                    val instructions = stringAnalyzer3.construct.currentInstructions.instructionList
+                    if (token == tokenMethodSemiColonVar1) {
+                        val instr = Instruction()
+                        instr.type = tokenMemberMethodVarType1.name
+                        instr.name = tokenMemberMethodVarName1.name
+                        instr.expression.leftHand = tokenMemberMethodVarName1.name
+                        tokenMemberMethodVarType1.name = null
+                        tokenMemberMethodVarName1.name = null
+                        instructions.add(instr)
+                    } else if (token == tokenMethodSemiColonVar2) {
+                        val instr = Instruction()
+                        instr.type = tokenMemberMethodVarType2.name
+                        instr.name = tokenMemberMethodVarName2.name
+                        instr.expression.leftHand = tokenMemberMethodVarName2.name
+                        instr.expression.expression = tokenMemberMethodExpression2.expression ?: ""
+                        tokenMemberMethodVarType2.name = null
+                        tokenMemberMethodVarName2.name = null
+                        tokenMemberMethodExpression2.expression = null
+                        instructions.add(instr)
+                    } else if (token == tokenMethodSemiColonVar4) {
+                        val instr = Instruction()
+                        val idx = if (tokenAssignIndexExpr4.isSuccessful) {
+                            tokenAssignIndexExpr4.toString().removePrefix(".").trim()
+                        } else {
+                            ""
                         }
-                        if (token == tokenMethodSemiColonVar2) {
-                            if (tokenMemberMethodVarType2.name != null) {
-                                val name = tokenMemberMethodVarType2.name
-                                instructions.add(Instruction())
-                                val get = instructions.get(instructions.size - 1)
-                                (get as Instruction).setType(name)
-                                tokenMemberMethodVarType2.name = null
-                            }
-                            if (tokenMemberMethodVarName2.name != null) {
-                                var name = tokenMemberMethodVarName2.name
-                                //instructions.add(Instruction())
-                                val get = instructions.get(instructions.size - 1)
-                                (get as Instruction).setName(name)
-                                get.expression.leftHand = name
-                                tokenMemberMethodVarName2.name = null
-                            }
+                        val lhs = if (idx.isNotEmpty()) {
+                            "${tokenMemberMethodVarName4.name}[$idx]"
+                        } else {
+                            tokenMemberMethodVarName4.name
                         }
-                        if (token == tokenMethodSemiColonVar4) {
-                            if (tokenMemberMethodVarName4.name != null) {
-                                var name = tokenMemberMethodVarName4.name
-                                //tokenMemberMethodVarName2.name = null
-                                instructions.add(Instruction())
-                                val get = instructions.get(instructions.size - 1)
-                                (get as Instruction).setName(name)
-                                get.expression.leftHand = name
-                                tokenMemberMethodVarName4.name = null
-                            }
-                        }
-                        if (token == tokenMethodSemiColonVar2) {
-                            if (tokenMemberMethodExpression2.toString() != null) {
-                                var name = tokenMemberMethodExpression2.toString()
-                                val get = instructions.get(instructions.size - 1)
-                                (get as Instruction).getExpression().expression = name
-                                //tokenMemberMethodExpression2.expression = null
-                            }
-                        }
-                        if (token == tokenMethodSemiColonVar3) {
-                            if (tokenMemberMethodExpression3.toString() != null) {
-                                var name = tokenMemberMethodExpression3.toString()
-                                instructions.add(Instruction())
-                                val get = instructions.get(instructions.size - 1)
-                                (get as Instruction).getExpression().expression = name
-                                //tokenMemberMethodExpression3.expression = null
-                            }
-                        }
-                        if (token == tokenMethodSemiColonVar4) {
-                            if (tokenMemberMethodExpression4.toString() != null) {
-                                val name = tokenMemberMethodExpression4.toString()
-                                val get = instructions.get(instructions.size - 1)
-                                (get as Instruction).getExpression().expression = name
-                                //tokenMemberMethodExpression4.expression = null
-                            }
-                        }
+                        instr.name = lhs
+                        instr.expression.leftHand = lhs
+                        instr.expression.expression = tokenMemberMethodExpression4.expression ?: ""
+                        tokenMemberMethodVarName4.name = null
+                        tokenAssignIndexExpr4.reinit()
+                        tokenAssignIndexExpr4.isSuccessful = false
+                        tokenMemberMethodExpression4.expression = null
+                        instructions.add(instr)
+                    } else if (token == tokenMethodSemiColonVar3) {
+                        val instr = Instruction()
+                        instr.expression.expression = tokenMemberMethodExpression3.expression ?: ""
+                        tokenMemberMethodExpression3.expression = null
+                        instructions.add(instr)
                     }
                 }
                 return true
             }
         }
-
         ActionExpressionType(tokenMethodSemiColonVar1)
         ActionExpressionType(tokenMethodSemiColonVar2)
         ActionExpressionType(tokenMethodSemiColonVar3)
         ActionExpressionType(tokenMethodSemiColonVar4)
-        //ActionExpressionType(tokenMethodSemiColonVar5)
-
 
         class ActionExpressionTypeWithoutSemiColon(token: StringAnalyzer3.Token) : Action3(token) {
             override fun action(): Boolean {
                 if (token.isSuccessful) {
                     val instructions = stringAnalyzer3.construct.currentInstructions.instructionList
+                    if (instructions.isEmpty()) {
+                        instructions.add(Instruction())
+                    }
                     val get = instructions.first() as Instruction
                     if (token == tokenMemberMethodVarName1wo) {
                         if (tokenMemberMethodVarType1wo.name != null) {
-                            val name = tokenMemberMethodVarType1wo.name
-                            (get as Instruction).setType(name)
+                            get.type = tokenMemberMethodVarType1wo.name
                             tokenMemberMethodVarType1wo.name = null
                         }
                         if (tokenMemberMethodVarName1wo.name != null) {
-                            val name = tokenMemberMethodVarName1wo.name
-                            get.setName(name)
-                            get.expression.leftHand = name
+                            get.name = tokenMemberMethodVarName1wo.name
+                            get.expression.leftHand = tokenMemberMethodVarName1wo.name
                             tokenMemberMethodVarName1wo.name = null
                         }
-                    }
-                    if (token == tokenMemberMethodExpression2wo) {
+                    } else if (token == tokenMemberMethodExpression2wo) {
                         if (tokenMemberMethodVarType2wo.name != null) {
-                            val name = tokenMemberMethodVarType2wo.name
-                            (get as Instruction).setType(name)
+                            get.type = tokenMemberMethodVarType2wo.name
                             tokenMemberMethodVarType2wo.name = null
                         }
                         if (tokenMemberMethodVarName2wo.name != null) {
-                            val name = tokenMemberMethodVarName2wo.name
-                            (get as Instruction).setName(name)
-                            get.expression.leftHand = name
+                            get.name = tokenMemberMethodVarName2wo.name
+                            get.expression.leftHand = tokenMemberMethodVarName2wo.name
                             tokenMemberMethodVarName2wo.name = null
                         }
-                    }
-                    if (token == tokenMemberMethodExpression4wo) {
+                        get.expression.expression = tokenMemberMethodExpression2wo.toString()
+                    } else if (token == tokenMemberMethodExpression4wo) {
                         if (tokenMemberMethodVarName4wo.name != null) {
-                            val name = tokenMemberMethodVarName4wo.name
-                            (get as Instruction).setName(name)
-                            get.expression.leftHand = name
+                            get.name = tokenMemberMethodVarName4wo.name
+                            get.expression.leftHand = tokenMemberMethodVarName4wo.name
                             tokenMemberMethodVarName4wo.name = null
                         }
-                    }
-                    if (token == tokenMemberMethodExpression2wo) {
-                        if (tokenMemberMethodExpression2wo.toString() != null) {
-                            val name = tokenMemberMethodExpression2wo.toString()
-                            (get as Instruction).getExpression().expression = name
-                            //tokenMemberMethodExpression2wo.expression = null
-                        }
-                    }
-                    if (token == tokenMemberMethodExpression3wo) {
-                        if (tokenMemberMethodExpression3wo.toString() != null) {
-                            val name = tokenMemberMethodExpression3wo.toString()
-                            (get as Instruction).getExpression().expression = name
-                            //tokenMemberMethodExpression3wo.expression = null
-                        }
-                    }
-                    if (token == tokenMemberMethodExpression4wo) {
-                        if (tokenMemberMethodExpression4wo.toString() != null) {
-                            val name = tokenMemberMethodExpression4wo.toString()
-                            (get as Instruction).getExpression().expression = name
-                            //tokenMemberMethodExpression4wo.expression = null
-                        }
+                        get.expression.expression = tokenMemberMethodExpression4wo.toString()
+                    } else if (token == tokenMemberMethodExpression3wo) {
+                        get.expression.expression = tokenMemberMethodExpression3wo.toString()
                     }
                 }
                 return true
             }
         }
-
         ActionExpressionTypeWithoutSemiColon(tokenMemberMethodVarName1wo)
         ActionExpressionTypeWithoutSemiColon(tokenMemberMethodExpression2wo)
         ActionExpressionTypeWithoutSemiColon(tokenMemberMethodExpression3wo)
@@ -860,15 +629,15 @@ class TestStringAnalyzer9 {
         class ActionPushMethod(token: StringAnalyzer3.Token?) : Action3(token) {
             override fun action(): Boolean {
                 if (token.isSuccessful) {
-                    if (tokenMemberMethodName.name != null && !tokenMemberMethodName.name.isEmpty() && tokenMemberMethodType.name != null && !tokenMemberMethodType.name.isEmpty()) {
+                    if (tokenMemberMethodName.name != null && tokenMemberMethodName.name.isNotEmpty()
+                        && tokenMemberMethodType.name != null && tokenMemberMethodType.name.isNotEmpty()
+                    ) {
                         val methodList = stringAnalyzer3.construct.currentClass.methodList
                         methodList.add(stringAnalyzer3.construct.currentMethod)
                         stringAnalyzer3.construct.popInstructions()
                         stringAnalyzer3.construct.currentMethod = Method()
                         tokenMemberMethodName.name = null
                         tokenMemberMethodType.name = null
-                    } else {
-
                     }
                 }
                 return true
@@ -876,27 +645,13 @@ class TestStringAnalyzer9 {
         }
         ActionPushMethod(tokenCloseBracketMethod)
 
-        class ActionPopContext(token: StringAnalyzer3.Token) : Action3(token) {
-            override fun action(): Boolean {
-                val popInstructions = stringAnalyzer3.construct.popInstructions()
-                stringAnalyzer3.construct.currentInstructions.instructionList.add(popInstructions)
-                return true
-            }
-        }
-
         tokenPackage.addToken(tokenPackageName)
         tokenPackageName.addToken(tokenPackageSemicolon)
-        val tokenPackageOptional =
-            stringAnalyzer3.SingleTokenOptional(
-                tokenPackage
-            )
+        val tokenPackageOptional = stringAnalyzer3.SingleTokenOptional(tokenPackage)
         tokenImport.addToken(tokenImportName)
         tokenImportName.addToken(tokenImportSemicolon)
 
-        val multiTokenMandatoryImport =
-            stringAnalyzer3.MultiTokenOptional(
-                tokenImport
-            )
+        val multiTokenMandatoryImport = stringAnalyzer3.MultiTokenOptional(tokenImport)
 
         tokenPackageOptional.addToken(multiTokenMandatoryImport)
         multiTokenMandatoryImport.addToken(tokenClass)
@@ -904,24 +659,21 @@ class TestStringAnalyzer9 {
         tokenClassName.addToken(tokenOpenBracketClass)
 
         val choiceMethodMemberOrVar: Token = stringAnalyzer3.SingleTokenExclusiveXor(
-            //tokenNewTypeConstructorMember, //// Function name==class name, return type empty
             tokenMemberMethodType,
-            tokenMemberVar,
-            tokenCloseBracketClass
+            tokenMemberVar
         )
 
         val multiTokenOptionalMethodMember = stringAnalyzer3.MultiTokenOptional(choiceMethodMemberOrVar)
         tokenOpenBracketClass.addToken(multiTokenOptionalMethodMember)
         multiTokenOptionalMethodMember.addToken(tokenCloseBracketClass)
+
         class ActionCloseBracketClass(token: StringAnalyzer3.Token) : Action3(token) {
             override fun action(): Boolean {
-                if (token.isSuccessful) {
-                    if (stringAnalyzer3.construct.classesWithName(stringAnalyzer3.construct.currentClass.name).size == 0) {
+                if (token.isSuccessful && stringAnalyzer3.construct.currentClass.name != null) {
+                    if (stringAnalyzer3.construct.classesWithName(stringAnalyzer3.construct.currentClass.name).isEmpty()) {
                         stringAnalyzer3.construct.classes.add(stringAnalyzer3.construct.currentClass)
-                        stringAnalyzer3.construct.currentClass = Class()
-                        //stringAnalyzer3.construct.pushInstructions(InstructionBlock())
-
                     }
+                    stringAnalyzer3.construct.currentClass = Class()
                 }
                 return true
             }
@@ -930,40 +682,25 @@ class TestStringAnalyzer9 {
 
         class ActionIf(token: StringAnalyzer3.Token) : Action3(token) {
             override fun action(): Boolean {
-                try {
-                    cloneTokenVersion()
-                    val expression =
-                        (logicalExpressionIf.choices[0] as StringAnalyzer3.TokenLogicalExpression1).expression
-                    if (expression != null) {
-                        val value: ControlledInstructions.If = ControlledInstructions.If(expression)
-                        stringAnalyzer3.construct.currentInstructions.instructionList.add(value)
-                        value.instructionList.add(InstructionBlock())
-                        stringAnalyzer3.construct.pushInstructions(value)
-                        tokenIf.isSuccessful = false
-                    }
-                } catch (ex: IndexOutOfBoundsException) {
-                    ex.printStackTrace()
+                val expression = logicalExpressionIfToken.expression
+                if (expression != null) {
+                    val value = ControlledInstructions.If(expression)
+                    stringAnalyzer3.construct.currentInstructions.instructionList.add(value)
+                    stringAnalyzer3.construct.pushInstructions(value)
+                    logicalExpressionIfToken.expression = null
                 }
                 return true
             }
-
-
         }
 
-        // REFACTOR
         class ActionIfInstructions(token: StringAnalyzer3.Token) : Action3(token) {
             init {
-                //on = ON_RETURNS_TRUE_NEXT_TOKEN
+                on = ON_NEXT_TOKEN_CALL
             }
 
             override fun action(): Boolean {
-                val instructionList: MutableList<InstructionBlock>
-                stringAnalyzer3.construct.popInstructions()
-                instructionList = stringAnalyzer3.construct.currentInstructions.instructionList
-                if (instructionList.size > 0) {
-                    val instructionIf = instructionList.get(instructionList.size - 1)
-                    if (instructionIf is ControlledInstructions.If) {
-                    }
+                if (stringAnalyzer3.construct.currentInstructions is ControlledInstructions.If) {
+                    stringAnalyzer3.construct.popInstructions()
                 }
                 return true
             }
@@ -971,17 +708,13 @@ class TestStringAnalyzer9 {
 
         class ActionElse(token: StringAnalyzer3.Token) : Action3(token) {
             override fun action(): Boolean {
-                val instructionList: MutableList<InstructionBlock>
-                //stringAnalyzer3.construct.popInstructions()
-                instructionList = stringAnalyzer3.construct.currentInstructions.instructionList
-                if (instructionList.size > 0) {
-                    val instructionIf = instructionList.get(instructionList.size - 1)
-                    if (instructionIf is ControlledInstructions.If) {
-                        stringAnalyzer3.construct.pushInstructions(instructionIf.instructionsElse)
+                val instructionList = stringAnalyzer3.construct.currentInstructions.instructionList
+                if (instructionList.isNotEmpty()) {
+                    val lastIf = instructionList.last()
+                    if (lastIf is ControlledInstructions.If) {
+                        stringAnalyzer3.construct.pushInstructions(lastIf.instructionsElse)
                     }
                 }
-                token.isSuccessful = false
-                //}
                 return true
             }
         }
@@ -992,97 +725,26 @@ class TestStringAnalyzer9 {
             }
 
             override fun action(): Boolean {
-                try {
-                    if (token.isSuccessful) {
-                        //if (stringAnalyzer3.construct.currentInstructions != null //&& stringAnalyzer3.construct.currentInstructions.instructionList.size > 0
-                        //) {
-                        stringAnalyzer3.construct.popInstructions()
-                        //} else {
-                        //    throw EmptyEndOfBlockList("ElseInstruction : empty after end of block instructions\' list");
-                        //}
-                    }
-                } catch (ex: IndexOutOfBoundsException) {
-                    ex.printStackTrace()
+                if (token.isSuccessful) {
+                    stringAnalyzer3.construct.popInstructions()
                 }
                 return true
             }
         }
-
-
-
 
         ActionIf(logicalExpressionIf)
         ActionIfInstructions(instructionsIf)
         ActionElse(tokenElse)
         ActionElseInstructions(instructionsElse)
 
-
-        class ActionIfWoElse(token: StringAnalyzer3.Token) : Action3(token) {
-            override fun action(): Boolean {
-                try {
-                    revertOneVersionAhead()
-                    val expression =
-                        (logicalExpressionIf.choices[0] as StringAnalyzer3.TokenLogicalExpression1).expression
-                    if (expression != null) {
-                        val value: ControlledInstructions.If = ControlledInstructions.If(expression)
-                        stringAnalyzer3.construct.currentInstructions.instructionList.add(value)
-                        //value.instructionList.add(InstructionBlock())
-                        stringAnalyzer3.construct.pushInstructions(value)
-                        tokenIfWoElse.isSuccessful = false
-                    }
-                } catch (ex: IndexOutOfBoundsException) {
-                    ex.printStackTrace()
-                }
-                return true
-            }
-
-
-        }
-
-        // REFACTOR
-        class ActionIfWoElseInstructions(token: StringAnalyzer3.Token) : Action3(token) {
-            init {
-                on = ON_RETURNS_TRUE_NEXT_TOKEN
-            }
-
-            override fun action(): Boolean {
-                var instructionList: MutableList<InstructionBlock> =
-                    stringAnalyzer3.construct.currentInstructions.instructionList
-                //stringAnalyzer3.construct.popInstructions()
-                instructionList = stringAnalyzer3.construct.currentInstructions.instructionList
-                return true
-            }
-        }
-        ActionIfWoElse(logicalExpressionIfWoElse)
-        ActionIfWoElseInstructions(instructionsIfWoElse)
-
-        class ActionWhile(token: StringAnalyzer3.Token) : Action3(token) {
-            override fun action(): Boolean {
-                try {
-                    val expression =
-                        (logicalExpressionWhile.choices[0] as StringAnalyzer3.TokenLogicalExpression1).expression
-                    if (expression != null) {
-                        val value: ControlledInstructions.While = ControlledInstructions.While(expression)
-                        stringAnalyzer3.construct.currentInstructions.instructionList.add(value)
-                        stringAnalyzer3.construct.pushInstructions(value)
-                        logicalExpressionExpression.expression = null
-                    }
-                } catch (ex: IndexOutOfBoundsException) {
-                    ex.printStackTrace()
-                }
-                return true
-            }
-
-        }
-
         class ActionWhileStart(token: StringAnalyzer3.Token) : Action3(token) {
-
             override fun action(): Boolean {
-                val currentInstructions = stringAnalyzer3.construct.currentInstructions
-                if (currentInstructions is ControlledInstructions.While) {
-                    val expression =
-                        (logicalExpressionWhile.choices[0] as StringAnalyzer3.TokenLogicalExpression1).expression
-                    currentInstructions.controlExpression = expression
+                val expression = logicalExpressionWhileToken.expression
+                if (expression != null) {
+                    val value = ControlledInstructions.While(expression)
+                    stringAnalyzer3.construct.currentInstructions.instructionList.add(value)
+                    stringAnalyzer3.construct.pushInstructions(value)
+                    logicalExpressionWhileToken.expression = null
                 }
                 return true
             }
@@ -1094,38 +756,32 @@ class TestStringAnalyzer9 {
             }
 
             override fun action(): Boolean {
-                if (token.isSuccessful) {
+                if (token.isSuccessful && stringAnalyzer3.construct.currentInstructions is ControlledInstructions.While) {
                     stringAnalyzer3.construct.popInstructions()
                 }
                 return true
             }
         }
 
-        ActionWhile(tokenWhile)
         ActionWhileStart(logicalExpressionWhile)
         ActionWhileEnd(instructionsWhile)
 
         class ActionForVariantColon(token: StringAnalyzer3.Token) : Action3(token) {
             override fun action(): Boolean {
-                try {
-                    if (token.isSuccessful) {
-                        val type = tokenTypeForColon.name
-                        val name = tokenNameForColon.name
-                        val expression = tokenExpressionForColon.expression
-                        val instruction1 = Instruction()
-                        instruction1.type = type
-                        instruction1.name = name
-                        instruction1.expression = ListInstructions.Instruction(0, name, expression, expression)
-                        val value: ControlledInstructions.For = ControlledInstructions.For(instruction1, expression)
-                        stringAnalyzer3.construct.currentInstructions.instructionList.add(value)
-                        stringAnalyzer3.construct.pushInstructions(value)
-                    }
-                } catch (ex: IndexOutOfBoundsException) {
-                    ex.printStackTrace()
+                if (token.isSuccessful) {
+                    val type = tokenTypeForColon.name
+                    val name = tokenNameForColon.name
+                    val expression = tokenExpressionForColon.expression
+                    val instruction1 = Instruction()
+                    instruction1.type = type
+                    instruction1.name = name
+                    instruction1.expression = ListInstructions.Instruction(0, name, expression, expression)
+                    val value = ControlledInstructions.For(instruction1, expression)
+                    stringAnalyzer3.construct.currentInstructions.instructionList.add(value)
+                    stringAnalyzer3.construct.pushInstructions(value)
                 }
                 return true
             }
-
         }
 
         class ActionForVariantColonEnd(token: StringAnalyzer3.Token) : Action3(token) {
@@ -1134,56 +790,38 @@ class TestStringAnalyzer9 {
             }
 
             override fun action(): Boolean {
-                try {
-                    if (token.isSuccessful) {
-                        stringAnalyzer3.construct.popInstructions()
-                    }
-                } catch (ex: IndexOutOfBoundsException) {
-                    ex.printStackTrace()
+                if (token.isSuccessful && stringAnalyzer3.construct.currentInstructions is ControlledInstructions.For) {
+                    stringAnalyzer3.construct.popInstructions()
                 }
                 return true
             }
-
         }
         ActionForVariantColon(tokenCloseParenthesizedForColon)
         ActionForVariantColonEnd(instructionsForVariantColon)
 
-
         class ActionForVariantSemiColon(token: StringAnalyzer3.Token) : Action3(token) {
             override fun action(): Boolean {
-                try {
-                    println(token.javaClass.name + " " + token.isSuccessful)
-                    if (token.isSuccessful) {
-                        val value: ControlledInstructions.For = ControlledInstructions.For(null)
-                        stringAnalyzer3.construct.currentInstructions.instructionList.add(value)
-                        stringAnalyzer3.construct.pushInstructions(value)
-                        (value.getFirstForInstruction() as InstructionBlock).instructionList.add(Instruction())
-                        stringAnalyzer3.construct.pushInstructions(value.firstForInstruction)
-                        token.isSuccessful = false
-                    }
-                } catch (ex: IndexOutOfBoundsException) {
-                    ex.printStackTrace()
+                if (token.isSuccessful) {
+                    val value = ControlledInstructions.For(null)
+                    stringAnalyzer3.construct.currentInstructions.instructionList.add(value)
+                    stringAnalyzer3.construct.pushInstructions(value)
+                    (value.firstForInstruction as InstructionBlock).instructionList.add(Instruction())
+                    stringAnalyzer3.construct.pushInstructions(value.firstForInstruction)
                 }
                 return true
             }
-
         }
-
 
         class ActionForVariantSemiColonParseInstruction1(token: StringAnalyzer3.Token) : Action3(token) {
             override fun action(): Boolean {
-                println(token.javaClass.name + " " + token.isSuccessful)
                 if (token.isSuccessful) {
-                    val instructionFirst: Instruction =
-                        stringAnalyzer3.construct.getCurrentInstructions() as Instruction
+                    val instructionFirst = stringAnalyzer3.construct.currentInstructions as Instruction
                     stringAnalyzer3.construct.popInstructions()
-                    val forInstruction: ControlledInstructions.For =
-                        stringAnalyzer3.construct.getCurrentInstructions() as ControlledInstructions.For
-                    forInstruction.firstForInstruction = instructionFirst.instructionList.get(0) as Instruction?
+                    val forInstruction = stringAnalyzer3.construct.currentInstructions as ControlledInstructions.For
+                    forInstruction.firstForInstruction = instructionFirst.instructionList[0] as Instruction
                     forInstruction.controlExpression = (token as StringAnalyzer3.TokenLogicalExpression1).expression
                     (forInstruction.loopInstruction as InstructionBlock).instructionList.add(Instruction())
                     stringAnalyzer3.construct.pushInstructions(forInstruction.loopInstruction)
-                    token.isSuccessful = false
                 }
                 return true
             }
@@ -1191,16 +829,11 @@ class TestStringAnalyzer9 {
 
         class ActionForVariantSemiColonParseInstruction3(token: StringAnalyzer3.Token) : Action3(token) {
             override fun action(): Boolean {
-                println(token.javaClass.name + " " + token.isSuccessful)
                 if (token.isSuccessful) {
                     val instructionForLoop = stringAnalyzer3.construct.currentInstructions as Instruction
                     stringAnalyzer3.construct.popInstructions()
-                    val forInstruction: ControlledInstructions.For =
-                        stringAnalyzer3.construct.currentInstructions as ControlledInstructions.For
-                    stringAnalyzer3.construct.pushInstructions(forInstruction)
-                    forInstruction.loopInstruction = instructionForLoop.instructionList.get(0) as Instruction?
-                    (forInstruction.getFirstForInstruction() as InstructionBlock).instructionList.add(Instruction())
-                    token.isSuccessful = false
+                    val forInstruction = stringAnalyzer3.construct.currentInstructions as ControlledInstructions.For
+                    forInstruction.loopInstruction = instructionForLoop.instructionList[0] as Instruction
                 }
                 return true
             }
@@ -1212,164 +845,238 @@ class TestStringAnalyzer9 {
             }
 
             override fun action(): Boolean {
-                println(token.javaClass.name + " " + token.isSuccessful)
-                try {
+                if (token.isSuccessful && stringAnalyzer3.construct.currentInstructions is ControlledInstructions.For) {
                     stringAnalyzer3.construct.popInstructions()
-                    stringAnalyzer3.construct.popInstructions()
-                } catch (ex: IndexOutOfBoundsException) {
-                    ex.printStackTrace()
                 }
-                token.isSuccessful = false
-                //}
                 return true
             }
-
         }
-
-
-        class ActionPrint(token: StringAnalyzer3.Token) : Action3(token) {
-            override fun action(): Boolean {
-                //println(token.javaClass.name + " " + token.isSuccessful)
-                return true
-            }
-
-        }
-
-
-
-        ActionPrint(tokenForVariantSemiColon)
-        ActionPrint(tokenOpenParenthesizedForSemiColon)
-        ActionPrint(tokenSingleInstructionVariantSemiColon1)
-        ActionPrint(tokenSemiColonFor11SemiColon)
-        ActionPrint(tokenVarForSemiColonExitCondition)
-        ActionPrint(tokenSemiColonFor12SemiColon)
-        ActionPrint(tokenSingleInstructionVariantSemiColon2)
-        ActionPrint(tokenCloseParenthesizedForSemiColon)
-        ActionPrint(instructionsForVariantSemiColon)
 
         ActionForVariantSemiColon(tokenForVariantSemiColon)
         ActionForVariantSemiColonParseInstruction1(tokenVarForSemiColonExitCondition)
         ActionForVariantSemiColonParseInstruction3(tokenCloseParenthesizedForSemiColon)
         ActionForVariantSemiColonEnd(instructionsForVariantSemiColon)
 
-
-        class ActionDoWhile_Start
-            (token: StringAnalyzer3.Token) : Action3(token) {
-            override fun action(): Boolean {
-                try {
-                    val expression =
-                        (logicalExpressionDo.choices[0] as StringAnalyzer3.TokenLogicalExpression1).expression
-                    val currentInstructions = stringAnalyzer3.construct.currentInstructions
-                    if (currentInstructions is ControlledInstructions.DoWhile) {
-                        val value: ControlledInstructions.DoWhile = ControlledInstructions.DoWhile(expression)
-                    }
-                } catch (ex: IndexOutOfBoundsException) {
-                    ex.printStackTrace()
-                }
-                return true
-            }
-        }
-
         return tokenPackageOptional
     }
 
-
     @Test
-    @Disabled("WIP: incomplete Java parser prototype in one.empty3.library1.tree")
     fun testReadMultiSources() {
-        val directory_path = "resources/text_parser/"
-        this.readDir(directory_path)
+        val directoryPath = "resources/text_parser/"
+        this.readDir(directoryPath)
     }
-
 
     @Test
     fun testDeclarationSimple() {
-        val strings2 = ArrayList<String>()
+        val cases = listOf(
+            Triple("Double ar;", "Double", "ar"),
+            Triple("Double[] b;", "Double[]", "b"),
+            Triple("double[][] matrix;", "double[][]", "matrix")
+        )
 
-        strings2.add("Double ar;")
-        strings2.add("Double[] b;")
-
-
-        for (s in strings2) {
-            val stringAnalyzerJava2: StringAnalyzerJava2 = StringAnalyzerJava2()
-            val tokenType2 = stringAnalyzerJava2.TokenName()
-            val tokenName2 = stringAnalyzerJava2.TokenName()
-            val tokenSemiColon2 = stringAnalyzerJava2.TokenSemiColon()
+        for ((source, expectedType, expectedName) in cases) {
+            val analyzer2 = StringAnalyzerJava2()
+            val tokenType2 = analyzer2.TokenType2()
+            val tokenName2 = analyzer2.TokenName2()
+            val tokenSemiColon2 = analyzer2.TokenSemiColon()
             tokenType2.addToken(tokenName2)
             tokenName2.addToken(tokenSemiColon2)
-            var input = tokenType2.parse(s, 0)
-            println("----------------" + s + "-------------------")
-            println("---------------------------------------")
-            println(tokenType2.toString())
-            println("---------------------------------------")
-            println(tokenName2.toString())
-            println("---------------------------------------")
-        }
+            val endPos = tokenType2.parse(source, 0)
+            assertTrue(tokenType2.isSuccessful, "Java2 declaration failed for '$source'")
+            assertEquals(source.length, endPos, "Java2 should consume full '$source'")
+            assertEquals(expectedType, tokenType2.name)
+            assertEquals(expectedName, tokenName2.name)
 
+            val analyzer1 = StringAnalyzerJava1()
+            val t1 = analyzer1.TokenType2()
+            val n1 = analyzer1.TokenName2()
+            val s1 = analyzer1.TokenSemiColon()
+            t1.addToken(n1)
+            n1.addToken(s1)
+            val endPos1 = t1.parse(source, 0)
+            assertTrue(t1.isSuccessful, "Java1 declaration failed for '$source'")
+            assertEquals(source.length, endPos1, "Java1 should consume full '$source'")
+            assertEquals(expectedType, t1.name)
+            assertEquals(expectedName, n1.name)
+        }
     }
 
     @Test
     fun testExpression2() {
+        val pureExpressions = listOf(
+            "name",
+            "1+1",
+            "func2(i1).func3().a",
+            "func2(i1).func3().ab.cd",
+            "func2(i1).func3().func4()",
+            "func2(i1);\nb = func3().a",
+            "pixels[x][y].red",
+            "double [] a = func2(i1);\nb = func3().a",
+            "double double double double double double double double double double",
+            "double double double double; double double double double; double double;",
+            "c + b / a",
+            "-d / 2"
+        )
 
-        val strings: ArrayList<String> = ArrayList<String>()
-        strings.add("name")
-        strings.add("1+1")
-        strings.add("func2(i1).func3().a")
-        strings.add("func2(i1).func3().ab.cd")
-        strings.add("func2(i1).func3().func4()")
-        strings.add("func2(i1);\nb = func3().a")
-        strings.add("pixels[x][y].red")
-        strings.add("double [] a = func2(i1);\nb = func3().a")
-        strings.add("double double double double double double double double double double")
-        strings.add("double double double double; double double double double; double double;")
-        strings.add("public double func1(double a,  double b) { double r = -2*a*b; return r+1; }")
-
-
-        for (s in strings) {
-            val stringAnalyzerJava2: StringAnalyzerJava2 = StringAnalyzerJava2()
-            var result = true
-            println("----------------" + s + "-------------------")
-            println(">--------------------------------------")
+        for (s in pureExpressions) {
+            val stringAnalyzerJava2 = StringAnalyzerJava2()
             var pos = 0
-            print(">>")
-            var hasNextToken = true
-            while (hasNextToken) {
-                var tokenExpression2: StringAnalyzerJava2.TokenExpression2 = stringAnalyzerJava2.TokenExpression2()
-                var premier = true
-                while (pos < s.length - 1 && result) {
-                    if (!premier)
-                        print(" ")
-                    tokenExpression2 = stringAnalyzerJava2.TokenExpression2()
-                    pos = tokenExpression2.parse(s, pos)
-                    result = tokenExpression2.isSuccessful
-
-                    var tokenString = ""
-                    if (tokenExpression2.toString().length > 0) {
-                        tokenString = tokenExpression2.toString().substring(1)
-                        if (tokenString.length >= 1 && tokenString.contains(';')) {
-                            tokenString = tokenString.replace(";", ";\n")
-                        }
-                    }
-                    premier = false
-                    print(tokenString.toString() + " ")
-
-                }
-                if (tokenExpression2.hasNextToken()) {
-                    hasNextToken = true
-                    tokenExpression2 = tokenExpression2.nextToken as TokenExpression2
-
-                } else {
-                    break
+            val tokens = ArrayList<String>()
+            while (pos < s.length) {
+                val tokenExpression2 = stringAnalyzerJava2.TokenExpression2()
+                val nextPos = tokenExpression2.parse(s, pos)
+                assertTrue(tokenExpression2.isSuccessful, "Expected success parsing '$s' at pos=$pos (rem='${s.substring(pos)}')")
+                assertTrue(nextPos > pos, "Expected progress parsing '$s' at pos=$pos")
+                pos = nextPos
+                val str = tokenExpression2.toString()
+                if (str.isNotEmpty()) {
+                    tokens.add(if (str.startsWith(".")) str.substring(1) else str)
                 }
             }
-            println("<<")
-            println()
-            println(">--------------------------------------")
+            assertEquals(s.length, pos, "Expected full parse of '$s'")
+            assertTrue(tokens.isNotEmpty())
         }
 
+        // Verify exact decomposed DataExpression output on key chained/array/algebraic cases
+        val chainAnalyzer = StringAnalyzerJava2()
+        val chainTok = chainAnalyzer.TokenExpression2()
+        val chainEnd = chainTok.parse("func2(i1).func3().a", 0)
+        assertTrue(chainTok.isSuccessful)
+        assertEquals(19, chainEnd)
+        assertEquals(".func2(i1).func3().a", chainTok.toString())
 
+        val arrAnalyzer = StringAnalyzerJava2()
+        val arrTok = arrAnalyzer.TokenExpression2()
+        assertEquals(16, arrTok.parse("pixels[x][y].red", 0))
+        assertTrue(arrTok.isSuccessful)
+        assertEquals(".pixels[x][y].red", arrTok.toString())
+
+        val algAnalyzer = StringAnalyzerJava2()
+        val algTok = algAnalyzer.TokenExpression2()
+        assertEquals(9, algTok.parse("c + b / a", 0))
+        assertTrue(algTok.isSuccessful)
+        assertEquals(".c + b / a", algTok.toString())
+
+        // Verify TokenExpression2toString utility
+        val formatter = TokenExpression2toString()
+        val formatted = formatter.toString("func2(i1);\nb = func3().a")
+        assertTrue(formatted.contains("func2(i1);"), "Unexpected formatted: $formatted")
+        assertTrue(formatted.contains("b = func3().a"), "Unexpected formatted: $formatted")
+
+        // Verify method header + body expression scanning
+        val methodSource = "public double func1(double a,  double b) { double r = -2*a*b; return r+1; }"
+        val methodAnalyzer = StringAnalyzerJava2()
+        var pos = 0
+        val headerTokens = ArrayList<String>()
+        while (pos < methodSource.length) {
+            val te = methodAnalyzer.TokenExpression2()
+            val next = te.parse(methodSource, pos)
+            if (!te.isSuccessful) break
+            pos = next
+            headerTokens.add(te.toString().removePrefix("."))
+        }
+        assertEquals(listOf("public", "double", "func1(double a,  double b)"), headerTokens)
+        assertEquals('{', methodSource[methodSource.indexOf('{', pos)])
     }
 
+    @Test
+    fun testJava1ExpressionAndSequenceTokens() {
+        val java1 = StringAnalyzerJava1()
+        val exprTok = java1.TokenExpression2()
+        val expr = "func2(i1).func3().a;"
+        val end = exprTok.parse(expr, 0)
+        assertTrue(exprTok.isSuccessful)
+        // StringAnalyzerJava1 stops before ';'
+        assertEquals(expr.length - 1, end)
+        assertEquals(".func2(i1).func3().a", exprTok.toString())
+
+        val seqAnalyzer = StringAnalyzerJava2()
+        val seq = seqAnalyzer.MultiTokenSequence(
+            seqAnalyzer.TokenOpenParenthesized(),
+            seqAnalyzer.TokenCloseParenthesized(),
+            seqAnalyzer.TokenComa(),
+            seqAnalyzer.TokenName2()
+        )
+        val seqEnd = seq.parse("(a, b, c)", 0)
+        assertTrue(seq.isSuccessful)
+        assertEquals(9, seqEnd)
+
+        val firstOrNext = seqAnalyzer.FirstTokenOrOneNext(
+            seqAnalyzer.TokenKeyword("val"),
+            seqAnalyzer.TokenName2()
+        )
+        val fnEnd = firstOrNext.parse("val count", 0)
+        assertTrue(firstOrNext.isSuccessful)
+        assertEquals(9, fnEnd)
+    }
+
+    @Test
+    fun testKotlinParsing() {
+        val kotlinSource = """
+            package one.empty3.sample
+
+            import java.lang.Math
+
+            class KotlinCalc {
+                val factor: Double = 2.0
+                var count: Int = 0
+
+                fun compute(a: Double, b: Double): Double {
+                    var res: Double = a + b * factor
+                    if (res < 0) {
+                        res = -res
+                    } else {
+                        res = res + 1
+                    }
+                    for (item in items) {
+                        count = count + 1
+                    }
+                    while (count < 10) {
+                        count = count + 1
+                    }
+                    return res
+                }
+            }
+        """.trimIndent()
+
+        val analyzer = StringAnalyzerJava2()
+        val parsedLen = analyzer.parseKotlin(kotlinSource)
+        assertEquals(kotlinSource.length, parsedLen)
+
+        val construct = analyzer.construct
+        assertEquals(1, construct.classes.size)
+        val parsedClass = construct.classes[0]
+        assertEquals("KotlinCalc", parsedClass.name)
+        assertEquals("one.empty3.sample", parsedClass.packageName)
+        assertEquals(2, parsedClass.variableList.size)
+        assertEquals("factor", parsedClass.variableList[0].name)
+        assertEquals("Double", parsedClass.variableList[0].classStr)
+        assertEquals("count", parsedClass.variableList[1].name)
+        assertEquals("Int", parsedClass.variableList[1].classStr)
+
+        assertEquals(1, parsedClass.methodList.size)
+        val computeMethod = parsedClass.methodList[0]
+        assertEquals("compute", computeMethod.name)
+        assertEquals("Double", computeMethod.ofClass.classStr)
+        assertEquals(2, computeMethod.parameterList.size)
+        assertEquals("a", computeMethod.parameterList[0].name)
+        assertEquals("Double", computeMethod.parameterList[0].classStr)
+        assertEquals("b", computeMethod.parameterList[1].name)
+        assertEquals("Double", computeMethod.parameterList[1].classStr)
+
+        val bodyInstrs = computeMethod.instructions.instructionList
+        assertEquals(5, bodyInstrs.size)
+        assertTrue(bodyInstrs[1] is ControlledInstructions.If)
+        val ifNode = bodyInstrs[1] as ControlledInstructions.If
+        assertTrue(ifNode.instructionsList.isNotEmpty())
+        assertTrue(ifNode.instructionsElse.instructionList.isNotEmpty())
+        assertTrue(bodyInstrs[2] is ControlledInstructions.For)
+        assertTrue(bodyInstrs[3] is ControlledInstructions.While)
+
+        val reconstructed = construct.toLangStringJava(false)
+        assertTrue(reconstructed.contains("class KotlinCalc"), "Reconstructed: $reconstructed")
+        assertTrue(reconstructed.contains("compute"), "Reconstructed: $reconstructed")
+    }
 
     companion object {
         @JvmStatic
@@ -1378,6 +1085,7 @@ class TestStringAnalyzer9 {
             analyzerTestStringAnalyzer9.testExpression2()
             analyzerTestStringAnalyzer9.testDeclarationSimple()
             analyzerTestStringAnalyzer9.testReadMultiSources()
+            analyzerTestStringAnalyzer9.testKotlinParsing()
         }
     }
 }

@@ -73,6 +73,10 @@ public class PolyLine extends ParametricCurve {
         this.points.setAll(points);
     }
 
+    public void setPoints(StructureMatrix<Point3D> points) {
+        this.points = points;
+    }
+
     @Override
     public Point3D calculerPoint3D(double t) {
         int size = points.getData1d().size();

@@ -154,12 +154,21 @@ public class InstructionBlock {
                     String second = aFor.getControlExpression();
 
                     String firstString = (first != null ? first.toLangStringJava(debug) : "").trim();
-                    String secondString = second.trim();
+                    String secondString = (second != null ? second : "").trim();
                     String thirdString = (third != null ? third.toLangStringJava(debug) : "").trim();
 
-                    firstString = firstString.substring(0, firstString.lastIndexOf(';')).trim();
-                    secondString = secondString.trim();//.substring(0, secondString.lastIndexOf(';'));
-                    thirdString = thirdString.substring(0, thirdString.lastIndexOf(';')).trim();
+                    int firstSemi = firstString.lastIndexOf(';');
+                    if (firstSemi >= 0) {
+                        firstString = firstString.substring(0, firstSemi).trim();
+                    }
+                    int secondSemi = secondString.lastIndexOf(';');
+                    if (secondSemi >= 0) {
+                        secondString = secondString.substring(0, secondSemi).trim();
+                    }
+                    int thirdSemi = thirdString.lastIndexOf(';');
+                    if (thirdSemi >= 0) {
+                        thirdString = thirdString.substring(0, thirdSemi).trim();
+                    }
 
                     array3.append("\n" + tabs()).append("for ").append('(').append(firstString)
                             .append("; ").append(secondString)

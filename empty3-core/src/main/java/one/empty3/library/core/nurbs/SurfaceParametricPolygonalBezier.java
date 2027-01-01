@@ -39,14 +39,19 @@ import one.empty3.library.StructureMatrix;
 @Deprecated
 public class SurfaceParametricPolygonalBezier extends ParametricSurface implements SurfaceElem {
 
-    protected final StructureMatrix<Point3D> coefficients;
+    protected StructureMatrix<Point3D> coefficients = new StructureMatrix<>(2, Point3D.class);
     protected StructureMatrix<Integer> power1 = new StructureMatrix<>(0, Integer.class), power2 = new StructureMatrix<>(0, Integer.class);
 
+    public SurfaceParametricPolygonalBezier() {
+        power1.setElem(0);
+        power2.setElem(0);
+    }
+
     public SurfaceParametricPolygonalBezier(Point3D[][] coefficients) {
-        this.coefficients = new StructureMatrix<>(2, Integer.class);
+        this.coefficients = new StructureMatrix<>(2, Point3D.class);
         this.coefficients.setAll(coefficients);
         power1.setElem(coefficients.length);
-        power2.setElem(coefficients[0].length);
+        power2.setElem(coefficients.length > 0 ? coefficients[0].length : 0);
     }
 
     public double B(int i, int n, double t) {
@@ -82,12 +87,20 @@ public class SurfaceParametricPolygonalBezier extends ParametricSurface implemen
         return coefficients;
     }
 
+    public void setCoefficients(StructureMatrix<Point3D> coefficients) {
+        this.coefficients = coefficients;
+    }
+
     public Integer getPower1() {
         return power1.getElem();
     }
 
     public void setPower1(Integer power1) {
         this.power1.setElem(power1);
+    }
+
+    public void setPower1(StructureMatrix<Integer> power1) {
+        this.power1 = power1;
     }
 
     public Integer getPower2() {
@@ -98,11 +111,15 @@ public class SurfaceParametricPolygonalBezier extends ParametricSurface implemen
         this.power2.setElem(power2);
     }
 
+    public void setPower2(StructureMatrix<Integer> power2) {
+        this.power2 = power2;
+    }
+
     @Override
     public void declareProperties() {
         super.declareProperties();
         getDeclaredDataStructure().put("power1/degré en ligne", power1);
-        getDeclaredDataStructure().put("power2/degré en colomnne", power1);
+        getDeclaredDataStructure().put("power2/degré en colomnne", power2);
         getDeclaredDataStructure().put("coefficients", coefficients);
     }
 }

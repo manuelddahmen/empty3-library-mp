@@ -95,27 +95,34 @@ public class Action3 {
 
     public void commitTokenVersion() {
         try {
-            token.setConstruct((StringAnalyzer3.Construct) token.clones().get(token.clones().size() - 1).clone());
+            if (!token.clones().isEmpty()) {
+                token.setConstruct((StringAnalyzer3.Construct) token.clones().get(token.clones().size() - 1).clone());
+            }
         } catch (CloneNotSupportedException e) {
             throw new RuntimeException(e);
         }
     }
 
     public void revertOneVersionAhead() {
-        StringAnalyzer3.Construct last = token.clones().get(token.clones().size() - 1);
-        token.clones().remove(last);
-        token.setConstruct(token.clones().get(token.clones().size() - 1));
+        if (token.clones().size() > 1) {
+            token.clones().remove(token.clones().size() - 1);
+            token.setConstruct(token.clones().get(token.clones().size() - 1));
+        }
     }
 
     public void revertTokenVersionFirst() {
-        StringAnalyzer3.Construct first = token.clones().get(0);
-        token.clones().clear();
-        token.setConstruct(first);
+        if (!token.clones().isEmpty()) {
+            StringAnalyzer3.Construct first = token.clones().get(0);
+            token.clones().clear();
+            token.setConstruct(first);
+        }
     }
 
     public void cloneTokenVersion() {
         try {
-            token.clones().add((StringAnalyzer3.Construct) token.clones().get(token.clones().size() - 1).clone());
+            if (!token.clones().isEmpty()) {
+                token.clones().add((StringAnalyzer3.Construct) token.clones().get(token.clones().size() - 1).clone());
+            }
         } catch (CloneNotSupportedException e) {
             throw new RuntimeException(e);
         }

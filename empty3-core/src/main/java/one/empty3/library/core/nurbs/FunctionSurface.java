@@ -86,6 +86,11 @@ public class FunctionSurface extends ParametricSurface {
         recomputeTrees();
     }
 
+    public void setX(StructureMatrix<String> x) {
+        this.x = x;
+        recomputeTrees();
+    }
+
     private void recomputeTrees() {
         try {
             treeX = new AlgebraicTree(x.getElem());
@@ -114,12 +119,22 @@ public class FunctionSurface extends ParametricSurface {
         recomputeTrees();
     }
 
+    public void setY(StructureMatrix<String> y) {
+        this.y = y;
+        recomputeTrees();
+    }
+
     public String getZ() {
         return z.getElem();
     }
 
     public void setZ(String z) {
         this.z.setElem(z);
+        recomputeTrees();
+    }
+
+    public void setZ(StructureMatrix<String> z) {
+        this.z = z;
         recomputeTrees();
     }
 

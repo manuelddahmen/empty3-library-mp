@@ -138,9 +138,35 @@ public class LumierePonctuelle extends Lumiere {
     }
 
 
+    public StructureMatrix<Point3D> getPosition() {
+        return position;
+    }
+
+    public void setPosition(StructureMatrix<Point3D> position) {
+        this.position = position;
+    }
+
+    public StructureMatrix<ITexture> getColor() {
+        return couleurLumiere;
+    }
+
+    public void setColor(StructureMatrix<ITexture> couleurLumiere) {
+        this.couleurLumiere = couleurLumiere;
+    }
+
+    @Override
+    public StructureMatrix getDeclaredProperty(String name) {
+        if ("directinal".equals(name)) {
+            return super.getDeclaredProperty("directional");
+        }
+        return super.getDeclaredProperty(name);
+    }
+
+    @Override
     public void declareProperties() {
+        super.declareProperties();
         getDeclaredDataStructure().put("position/Position de la provenace lumineuse", position);
         getDeclaredDataStructure().put("color/Couleur de la lumière", couleurLumiere);
-        getDeclaredDataStructure().put("directinal/isDirectional rayons parallèle et sphèrique", directional);
+        getDeclaredDataStructure().put("directional/isDirectional rayons parallèle et sphèrique", directional);
     }
 }

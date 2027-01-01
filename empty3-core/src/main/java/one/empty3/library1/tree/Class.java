@@ -101,6 +101,10 @@ public class Class {
         this.mFinal = b;
     }
 
+    public String getPackageName() {
+        return packageName;
+    }
+
     public void setPackageName(String packageName) {
         this.packageName = packageName;
     }

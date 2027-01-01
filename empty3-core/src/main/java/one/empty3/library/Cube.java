@@ -178,6 +178,21 @@ public class Cube extends Representable implements TRIGenerable {
         this.ts = ts;
     }
 
+    public StructureMatrix<Point3D> getPosition0() {
+        return position0;
+    }
+
+    public void setPosition0(StructureMatrix<Point3D> position0) {
+        this.position0 = position0;
+    }
+
+    @Override
+    public void declareProperties() {
+        super.declareProperties();
+        getDeclaredDataStructure().put("cote/côté", cote);
+        getDeclaredDataStructure().put("position0/position", position0);
+    }
+
     public static Double[][][] getCordCube() {
         return cordCube;
     }

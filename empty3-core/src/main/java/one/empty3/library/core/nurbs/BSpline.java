@@ -168,12 +168,20 @@ public class BSpline extends ParametricCurve {
         return s.toString();
     }
 
+    public void setDegree(StructureMatrix<Integer> degree) {
+        this.degree.copyFrom(degree);
+    }
+
     public StructureMatrix<Point3D> getControls() {
         return controls;
     }
 
     public void setControls(ArrayList<Point3D> controls) {
         this.controls.setAll(controls);
+    }
+
+    public void setControls(StructureMatrix<Point3D> controls) {
+        this.controls.copyFrom(controls);
     }
 
     public StructureMatrix<Double> getT() {
@@ -183,6 +191,10 @@ public class BSpline extends ParametricCurve {
     public void setT(ArrayList<Double> t) {
 
         T.setAll(t);
+    }
+
+    public void setT(StructureMatrix<Double> t) {
+        this.T.copyFrom(t);
     }
 
     @Override

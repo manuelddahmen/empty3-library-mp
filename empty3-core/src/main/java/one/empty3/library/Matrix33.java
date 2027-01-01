@@ -337,6 +337,10 @@ public class Matrix33 extends Representable {
         d.setAll(d1);
     }
 
+    public void setD(StructureMatrix<Double> d) {
+        this.d = d;
+    }
+
 
     public Point3D[] getColVectors() {
         Point3D[] colVectors = new Point3D[3];
@@ -403,5 +407,36 @@ public class Matrix33 extends Representable {
 
     private int getDim2() {
         return dim2;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Matrix33 other)) return false;
+        List<Double> a = d != null ? d.getData1d() : null;
+        List<Double> b = other.d != null ? other.d.getData1d() : null;
+        if (a == null || b == null) return a == b;
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++) {
+            Double va = a.get(i);
+            Double vb = b.get(i);
+            if (va == null || vb == null) {
+                if (va != vb) return false;
+            } else if (Double.compare(va, vb) != 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public int hashCode() {
+        List<Double> a = d != null ? d.getData1d() : null;
+        if (a == null) return 0;
+        int result = 1;
+        for (Double v : a) {
+            result = 31 * result + (v == null ? 0 : Double.hashCode(v));
+        }
+        return result;
     }
 }

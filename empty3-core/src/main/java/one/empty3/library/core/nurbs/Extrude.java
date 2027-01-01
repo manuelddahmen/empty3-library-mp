@@ -49,9 +49,24 @@ public class Extrude extends ExtrusionCurveCurve {
     public Point3D calculerPoint3D(double u, double v) {
         return base.getElem().calculerPoint3D(u).plus(path.getElem().calculerPoint3D(v).moins(path.getElem().calculerPoint3D(0.0)));
     }
-    public void declareProperties()
-    {
+    @Override
+    public void declareProperties() {
+        super.declareProperties();
+        getDeclaredDataStructure().remove("base/Surface à extruder");
+        getDeclaredDataStructure().remove("path/Chemin d'extrusion");
         getDeclaredDataStructure().put("base/courbe a extruder", base);
         getDeclaredDataStructure().put("path/courbe normale d'extrusion", path);
+    }
+
+    @Override
+    public void setBase(StructureMatrix<ParametricCurve> base) {
+        this.base.copyFrom(base);
+        super.setBase(base);
+    }
+
+    @Override
+    public void setPath(StructureMatrix<ParametricCurve> path) {
+        this.path.copyFrom(path);
+        super.setPath(path);
     }
 }

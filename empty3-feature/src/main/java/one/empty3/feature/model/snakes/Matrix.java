@@ -323,6 +323,10 @@ public class Matrix extends Representable {
         d.setAll(d1);
     }
 
+    public void setD(StructureMatrix<Double> d) {
+        this.d = d;
+    }
+
 
     public Point3D[] getColVectors() {
         Point3D[] colVectors = new Point3D[3];

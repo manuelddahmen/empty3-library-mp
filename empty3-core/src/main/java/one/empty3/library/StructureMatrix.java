@@ -31,11 +31,13 @@ package one.empty3.library;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 /*__
@@ -77,22 +79,34 @@ public class StructureMatrix<T> implements Serializable, Serialisable {
 
     public StructureMatrix<T> setElem( T value) {
         this.data0d = value;
-        this.classType = value.getClass();
+        if (value != null) {
+            this.classType = value.getClass();
+        }
         listenersPropertyChanged(null, value, 0, 0, 0);
         return this;
     }
 
     public void setElem(T elem, int i) {
+        if (data1d == null) {
+            data1d = Collections.synchronizedList(new ArrayList<>());
+            if (this.dim < 1) {
+                this.dim = 1;
+            }
+        }
+        if (this.classType == null && elem != null) {
+            this.classType = elem.getClass();
+        }
         if (i >= data1d.size()) {
             int j = data1d.size();
+            Class<?> ct = getClassType();
             while (j <= i) {
-                if (getClassType().equals(Boolean.class)) {
+                if (Boolean.class.equals(ct)) {
                     data1d.add((T) Boolean.FALSE);
-                } else if (getClassType().equals(Integer.class)) {
+                } else if (Integer.class.equals(ct)) {
                     data1d.add((T) (Integer) 0);
-                } else if (getClassType().equals(Double.class)) {
+                } else if (Double.class.equals(ct)) {
                     data1d.add((T) (Double) 0.);
-                } else if (getClassType().equals(String.class)) {
+                } else if (String.class.equals(ct)) {
                     data1d.add((T) "");
                 } else {
                     data1d.add(null);
@@ -105,10 +119,15 @@ public class StructureMatrix<T> implements Serializable, Serialisable {
     }
 
     public void setElem(T elem, int i, int j) {
-
-        this.classType = elem.getClass();
-        if (data2d == null)
+        if (elem != null) {
+            this.classType = elem.getClass();
+        }
+        if (data2d == null) {
             data2d = Collections.synchronizedList(new ArrayList<>());
+            if (this.dim < 2) {
+                this.dim = 2;
+            }
+        }
         while (i >= data2d.size()) {
             data2d.add(Collections.synchronizedList(new ArrayList<>()));
         }
@@ -264,11 +283,12 @@ public class StructureMatrix<T> implements Serializable, Serialisable {
     }
 
     boolean equals1(StructureMatrix<T> that) {
-        if (data1d.size() == that.data1d.size()) {
-            for (int i = 0; i < data1d.size(); i++) {
-                if (!data1d.get(i).equals(that.data1d.get(i)))
-                    return false;
-            }
+        if (data1d.size() != that.data1d.size()) {
+            return false;
+        }
+        for (int i = 0; i < data1d.size(); i++) {
+            if (!Objects.equals(data1d.get(i), that.data1d.get(i)))
+                return false;
         }
         return true;
     }
@@ -281,10 +301,11 @@ public class StructureMatrix<T> implements Serializable, Serialisable {
         StructureMatrix<T> that = (StructureMatrix<T>) o;
 
         if (dim != that.dim) return false;
-        if (dim == 0 && !data0d.equals(that.data0d)) return false;
-        if ((dim == 1) && (data1d != null) && (that.data1d != null) &&
-                (!equals1(that))) return false;
-        if (dim == 2 && !data2d.equals(that.data2d)) return false;
+        if (dim == 0 && !Objects.equals(data0d, that.data0d)) return false;
+        if (dim == 1 && !Objects.equals(data1d, that.data1d)) {
+            if (data1d == null || that.data1d == null || !equals1(that)) return false;
+        }
+        if (dim == 2 && !Objects.equals(data2d, that.data2d)) return false;
         return true;
     }
 
@@ -325,7 +346,7 @@ public class StructureMatrix<T> implements Serializable, Serialisable {
                 i[0] = 0;
                 if (data1d != null && !data1d.isEmpty()) {
                     for (int i1 = 0; i1 < data1d.size(); i1++) {
-                        double t = (double) getElem(i1);
+                        Object t = getElem(i1);
                         s.append(t);
                         if (i1 < data1d.size() - 1) {
                             s.append(", ");
@@ -365,7 +386,7 @@ public class StructureMatrix<T> implements Serializable, Serialisable {
         switch (dim) {
             case 0:
                 if (data0d != null)
-                    s.append("(").append((double) data0d).append(")");
+                    s.append("(").append(data0d).append(")");
                 else
                     s.append("(null)");
                 break;
@@ -374,7 +395,7 @@ public class StructureMatrix<T> implements Serializable, Serialisable {
                 final int[] i = {0};
                 data1d.forEach(t -> {
                     if (i[0] > 0 && i[0] < data1d.size() - 1) s.append(" , ");
-                    s.append((double) data1d.get(i[0]));
+                    s.append(data1d.get(i[0]));
                     i[0]++;
                 });
                 s.append(" ) ");
@@ -463,20 +484,79 @@ public class StructureMatrix<T> implements Serializable, Serialisable {
         listeners.remove(listener);
     }
 
+    @SuppressWarnings("unchecked")
     private T cloneElement(T t) throws IllegalAccessException, CopyRepresentableError, InstantiationException {
-        T t1 = null;
-        if (t == null)
+        if (t == null) {
             return null;
+        }
         if (t instanceof StructureMatrix) {
-            t1 = (T) ((StructureMatrix) t).copy();
+            return (T) ((StructureMatrix<?>) t).copy();
         } else if (t instanceof Point3D) {
-            t1 = (T) new Point3D(((Point3D) t).get(0),
-                    ((Point3D) t).get(1), ((Point3D) t).get(2));
+            Point3D src = (Point3D) t;
+            return (T) new Point3D(src.get(0), src.get(1), src.get(2), src.texture());
         } else if (t instanceof MatrixPropertiesObject) {
             ((MatrixPropertiesObject) t).declareProperties();
-            t1 = (T) ((MatrixPropertiesObject) t).copy();
+            Object copied = ((MatrixPropertiesObject) t).copy();
+            return copied != null ? (T) copied : t;
+        } else if (t instanceof Boolean || t instanceof Number || t instanceof String
+                || t instanceof Character || t instanceof Enum<?>) {
+            return t;
+        } else if (t instanceof File) {
+            return (T) new File(((File) t).getPath());
+        } else if (t instanceof one.empty3.libs.Color) {
+            return (T) new one.empty3.libs.Color(((one.empty3.libs.Color) t).getRGB());
+        } else if (t instanceof java.awt.Color) {
+            return (T) new java.awt.Color(((java.awt.Color) t).getRGB(), true);
         }
-        return t1;
+        return t;
+    }
+
+    @SuppressWarnings("unchecked")
+    public void copyFrom(StructureMatrix<?> src) {
+        if (src == null) {
+            return;
+        }
+        this.dim = src.dim;
+        if (src.classType != null) {
+            this.classType = src.classType;
+        }
+        switch (src.dim) {
+            case 0:
+                this.data0d = (T) src.data0d;
+                break;
+            case 1:
+                if (this.data1d == null) {
+                    this.data1d = Collections.synchronizedList(new ArrayList<>());
+                } else {
+                    this.data1d.clear();
+                }
+                if (src.data1d != null) {
+                    for (Object elem : src.data1d) {
+                        this.data1d.add((T) elem);
+                    }
+                }
+                break;
+            case 2:
+                if (this.data2d == null) {
+                    this.data2d = Collections.synchronizedList(new ArrayList<>());
+                } else {
+                    this.data2d.clear();
+                }
+                if (src.data2d != null) {
+                    for (List<?> row : src.data2d) {
+                        List<T> newRow = Collections.synchronizedList(new ArrayList<>());
+                        if (row != null) {
+                            for (Object elem : row) {
+                                newRow.add((T) elem);
+                            }
+                        }
+                        this.data2d.add(newRow);
+                    }
+                }
+                break;
+            default:
+                break;
+        }
     }
 
     public StructureMatrix<T> copy() throws IllegalAccessException, CopyRepresentableError, InstantiationException {
@@ -486,50 +566,32 @@ public class StructureMatrix<T> implements Serializable, Serialisable {
                 tStructureMatrix.data0d = cloneElement(data0d);
                 break;
             case 1:
-                tStructureMatrix.data1d = new ArrayList<>();
-                if (data1d != null)
-                    data1d.forEach(new Consumer<T>() {
-                        @Override
-                        public void accept(T t) {
-                            try {
-                                tStructureMatrix.add(1, cloneElement(t));
-                            } catch (IllegalAccessException | CopyRepresentableError | InstantiationException e) {
-                                e.printStackTrace();
-                            }
-                        }
-                    });
+                tStructureMatrix.data1d = Collections.synchronizedList(new ArrayList<>());
+                if (data1d != null) {
+                    for (T t : data1d) {
+                        tStructureMatrix.add(1, cloneElement(t));
+                    }
+                }
                 break;
 
             case 2:
+                if (tStructureMatrix.data2d == null) {
+                    tStructureMatrix.data2d = Collections.synchronizedList(new ArrayList<>());
+                }
                 if (data2d != null) {
-
-                    data2d.forEach(new Consumer<List<T>>() {
-                        @Override
-                        public void accept(List<T> ts) {
-                            ArrayList<T> objects = new ArrayList<>();
-                            tStructureMatrix.data2d.add(objects);
-                            ts.forEach(new Consumer<T>() {
-                                @Override
-                                public void accept(T t) {
-                                    try {
-                                        objects.add(cloneElement(t));
-                                    } catch (IllegalAccessException | CopyRepresentableError |
-                                             InstantiationException e) {
-                                        e.printStackTrace();
-                                    }
-
-
-                                }
-                            });
-
+                    for (List<T> ts : data2d) {
+                        List<T> objects = Collections.synchronizedList(new ArrayList<>());
+                        tStructureMatrix.data2d.add(objects);
+                        if (ts != null) {
+                            for (T t : ts) {
+                                objects.add(cloneElement(t));
+                            }
                         }
-
-                    });
+                    }
                 }
                 break;
         }
         return tStructureMatrix;
-
     }
 
     @Override

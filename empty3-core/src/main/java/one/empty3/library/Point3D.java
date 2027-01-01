@@ -871,11 +871,21 @@ public class Point3D extends Representable {
      * @return a containing the coordinate array
      */
     public StructureMatrix<Double> getCoordArr() {
-        point3DStructureMatrix = new StructureMatrix<>(1, Double.class);
-        point3DStructureMatrix.add(x);
-        point3DStructureMatrix.add(y);
-        point3DStructureMatrix.add(z);
-        point3DStructureMatrix.addListener(setElem);
+        if (point3DStructureMatrix == null) {
+            point3DStructureMatrix = new StructureMatrix<>(1, Double.class);
+            point3DStructureMatrix.add(x);
+            point3DStructureMatrix.add(y);
+            point3DStructureMatrix.add(z);
+            point3DStructureMatrix.addListener(setElem);
+        } else if (point3DStructureMatrix.getData1d() == null || point3DStructureMatrix.getData1d().size() < 3) {
+            point3DStructureMatrix.setElem(x, 0);
+            point3DStructureMatrix.setElem(y, 1);
+            point3DStructureMatrix.setElem(z, 2);
+        } else {
+            point3DStructureMatrix.getData1d().set(0, x);
+            point3DStructureMatrix.getData1d().set(1, y);
+            point3DStructureMatrix.getData1d().set(2, z);
+        }
 
         return point3DStructureMatrix;
     }
@@ -886,8 +896,14 @@ public class Point3D extends Representable {
      * @param coordArr the structure matrix representing the coordinates
      */
     public void setCoordArr(StructureMatrix<Double> coordArr) {
-        for (int i = 0; i < 3; i++)
-            set(i, coordArr.getElem(i));
+        if (coordArr != null && coordArr.getData1d() != null) {
+            for (int i = 0; i < 3 && i < coordArr.getData1d().size(); i++) {
+                Double v = coordArr.getElem(i);
+                if (v != null) {
+                    set(i, v);
+                }
+            }
+        }
     }
 
     public Point3D calculerPoint0dT(double t) {

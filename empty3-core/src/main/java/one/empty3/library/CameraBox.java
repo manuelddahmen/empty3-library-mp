@@ -60,6 +60,10 @@ public class CameraBox extends Representable {
         this.angleX.setElem(angleX);
     }
 
+    public void setAngleX(StructureMatrix<Double> angleX) {
+        this.angleX = angleX;
+    }
+
     @Deprecated
     public void angleXr(double angleX, double ratioXY) {
         this.angleX.setElem(angleX);
@@ -89,6 +93,10 @@ public class CameraBox extends Representable {
 
     public void setAngleY(Double angleY) {
         this.angleY.setElem(angleY);
+    }
+
+    public void setAngleY(StructureMatrix<Double> angleY) {
+        this.angleY = angleY;
     }
 
     public void setAngleYr(double angleY, double ratioXY) {

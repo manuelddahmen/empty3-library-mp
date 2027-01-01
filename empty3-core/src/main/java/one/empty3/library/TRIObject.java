@@ -120,4 +120,14 @@ public class TRIObject extends Representable {
         return s + ")\n";
     }
 
+    public void setTriangles(StructureMatrix<TRI> triangles) {
+        this.triangles = triangles;
+    }
+
+    @Override
+    public void declareProperties() {
+        super.declareProperties();
+        getDeclaredDataStructure().put("triangles/triangles", triangles);
+    }
+
 }

@@ -92,4 +92,8 @@ public class CourbeParametriquePolynomiale extends ParametricCurve {
     public void setPower(Integer pow) {
         power.setElem(pow);
     }
+
+    public void setPower(StructureMatrix<Integer> power) {
+        this.power.copyFrom(power);
+    }
 }

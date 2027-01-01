@@ -73,4 +73,20 @@ public abstract class SurfaceParametriquePolynomiale extends ParametricSurface{
         return coefficients;
     }
 
+    public void setPower1(StructureMatrix<Integer> power1) {
+        this.power1 = power1;
+    }
+
+    public void setPower2(StructureMatrix<Integer> power2) {
+        this.power2 = power2;
+    }
+
+    @Override
+    public void declareProperties() {
+        super.declareProperties();
+        getDeclaredDataStructure().put("coefficients/points de contrôle", coefficients);
+        getDeclaredDataStructure().put("power1/puissance #dim1", power1);
+        getDeclaredDataStructure().put("power2/puissance #dim2", power2);
+    }
+
 }

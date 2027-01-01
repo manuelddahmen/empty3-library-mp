@@ -35,6 +35,12 @@ public class Line extends ParametricCurve {
     private StructureMatrix<Point3D> base = new StructureMatrix<>(0, Point3D.class);
     private StructureMatrix<Point3D> top = new StructureMatrix<>(0, Point3D.class);
 
+    public Line() {
+        super();
+        this.base.setElem(Point3D.O0);
+        this.top.setElem(Point3D.Y);
+    }
+
     public Line(Point3D base, Point3D top) {
         this.base.setElem(base);
         this.top.setElem(top);
@@ -50,8 +56,16 @@ public class Line extends ParametricCurve {
         this.base.setElem(base);
     }
 
+    public void setBase(StructureMatrix<Point3D> base) {
+        this.base = base;
+    }
+
     public void setTop(Point3D top) {
         this.top.setElem(top);
+    }
+
+    public void setTop(StructureMatrix<Point3D> top) {
+        this.top = top;
     }
 
     public Point3D getTop() {

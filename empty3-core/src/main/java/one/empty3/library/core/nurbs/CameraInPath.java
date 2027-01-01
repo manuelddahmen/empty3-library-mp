@@ -143,8 +143,23 @@ public class CameraInPath extends Camera {
     }
 
 
+    public void setCurve(StructureMatrix<ParametricCurve> curve) {
+        this.curve.copyFrom(curve);
+    }
+
+    public StructureMatrix<Double> getT() {
+        return t;
+    }
+
     public void setT(double t) {
         this.t.setElem(t);
         calculerMatrice(verticale.getElem());
+    }
+
+    public void setT(StructureMatrix<Double> t) {
+        this.t.copyFrom(t);
+        if (this.t.getElem() != null) {
+            calculerMatrice(verticale.getElem());
+        }
     }
 }

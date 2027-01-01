@@ -44,33 +44,65 @@ public class TRIExtrusionGeneralisee extends ParametricSurface {
     private Point3D normaleFixe;
 
     public TRIExtrusionGeneralisee() {
-
+        sectionA.setElem(false);
+        sectionB.setElem(false);
     }
 
     @Override
     public void declareProperties() {
         super.declareProperties();
         getDeclaredDataStructure().put("curve/ame de l'extrusion", curve);
-        getDeclaredDataStructure().put("surface/Surface à extruder", curve);
+        getDeclaredDataStructure().put("surface/Surface à extruder", surface);
         getDeclaredDataStructure().put("sectionA/sectionA", sectionA);
         getDeclaredDataStructure().put("sectionB/sectionB", sectionB);
+    }
 
+    public StructureMatrix<CourbeParametriquePolynomialeBezier> getCurve() {
+        return curve;
+    }
+
+    public void setCurve(StructureMatrix<CourbeParametriquePolynomialeBezier> curve) {
+        this.curve = curve;
+    }
+
+    public StructureMatrix<CurveSurface> getSurface() {
+        return surface;
+    }
+
+    public void setSurface(StructureMatrix<CurveSurface> surface) {
+        this.surface = surface;
+    }
+
+    public StructureMatrix<Boolean> getSectionA() {
+        return sectionA;
+    }
+
+    public void setSectionA(StructureMatrix<Boolean> sectionA) {
+        this.sectionA = sectionA;
+    }
+
+    public StructureMatrix<Boolean> getSectionB() {
+        return sectionB;
+    }
+
+    public void setSectionB(StructureMatrix<Boolean> sectionB) {
+        this.sectionB = sectionB;
     }
 
     public boolean isSectionA() {
-        return sectionA.getElem();
+        return Boolean.TRUE.equals(sectionA.getElem());
     }
 
     public void setSectionA(boolean sectionA) {
-        this.sectionA.setElem( sectionA);
+        this.sectionA.setElem(sectionA);
     }
 
     public boolean isSectionB() {
-        return sectionB.getElem();
+        return Boolean.TRUE.equals(sectionB.getElem());
     }
 
     public void setSectionB(boolean sectionB) {
-        this.sectionB .setElem(sectionB);
+        this.sectionB.setElem(sectionB);
     }
 
 

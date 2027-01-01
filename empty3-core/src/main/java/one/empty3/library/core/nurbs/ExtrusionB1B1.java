@@ -40,7 +40,7 @@ public class ExtrusionB1B1 extends ExtrusionCurveCurve {
         base = new StructureMatrix<>(0, CourbeParametriquePolynomialeBezier.class);
         path = new StructureMatrix<>(0, CourbeParametriquePolynomialeBezier.class);
     }
-    private StructureMatrix<Point3D> path0ref = new StructureMatrix<>();
+    private StructureMatrix<Point3D> path0ref = new StructureMatrix<>(0, Point3D.class);
 
     public ExtrusionB1B1() {
         base.setElem(new CourbeParametriquePolynomialeBezier());
@@ -52,9 +52,19 @@ public class ExtrusionB1B1 extends ExtrusionCurveCurve {
     public Point3D calculerPoint3D(double u, double v) {
         return super.calculerPoint3D(u, v);
     }
-    public void declareProperties()
-    {
+
+    @Override
+    public void declareProperties() {
         super.declareProperties();
+        getDeclaredDataStructure().put("path0ref/path0ref", path0ref);
+    }
+
+    public StructureMatrix<Point3D> getPath0ref() {
+        return path0ref;
+    }
+
+    public void setPath0ref(StructureMatrix<Point3D> path0ref) {
+        this.path0ref = path0ref;
     }
 
     @Override

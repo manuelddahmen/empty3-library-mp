@@ -86,15 +86,23 @@ public class SurfaceParametriquePolynomialeBezier extends SurfaceParametriquePol
     }
 
     public void setPower1(Integer power1) {
-        this.power1 = new StructureMatrix<>(power1, Integer.class);
+        this.power1.setElem(power1);
+    }
+
+    public void setPower1(StructureMatrix<Integer> power1) {
+        this.power1 = power1;
     }
 
     public Integer getPower2() {
-        return coefficients.getData2d().get(0).size();
+        return coefficients.getData2d().isEmpty() ? 0 : coefficients.getData2d().get(0).size();
     }
 
     public void setPower2(Integer power2) {
-        this.power2 = new StructureMatrix<>(power2, Integer.class);
+        this.power2.setElem(power2);
+    }
+
+    public void setPower2(StructureMatrix<Integer> power2) {
+        this.power2 = power2;
     }
 
     @Override

@@ -128,6 +128,10 @@ public abstract class ParametricSurface extends Representable {
         this.incrU.setElem(incr1);
     }
 
+    public void setIncrU(StructureMatrix<Double> incrU) {
+        this.incrU = incrU;
+    }
+
     public Double getIncrV() {
         return incrV.getElem();
     }
@@ -139,6 +143,10 @@ public abstract class ParametricSurface extends Representable {
 //            globals.setIncrV(incr2);
 //        }
         this.incrV.setElem(incr2);
+    }
+
+    public void setIncrV(StructureMatrix<Double> incrV) {
+        this.incrV = incrV;
     }
 
     public Point3D calculerPoint3D(double u, double v) {
@@ -203,12 +211,20 @@ public abstract class ParametricSurface extends Representable {
         this.startU.setElem(s1);
     }
 
+    public void setStartU(StructureMatrix<Double> startU) {
+        this.startU = startU;
+    }
+
     public Double getStartV() {
         return startV.getElem();
     }
 
     public void setStartV(Double s2) {
         this.startV.setElem(s2);
+    }
+
+    public void setStartV(StructureMatrix<Double> startV) {
+        this.startV = startV;
     }
 
     public Double getEndU() {
@@ -219,12 +235,20 @@ public abstract class ParametricSurface extends Representable {
         this.endU.setElem(e1);
     }
 
+    public void setEndU(StructureMatrix<Double> endU) {
+        this.endU = endU;
+    }
+
     public Double getEndV() {
         return endV.getElem();
     }
 
     public void setEndV(Double e2) {
         this.endV.setElem(e2);
+    }
+
+    public void setEndV(StructureMatrix<Double> endV) {
+        this.endV = endV;
     }
 
     public Point3D velocity(Double u1, Double v1, Double u2, Double v2) {

@@ -34,7 +34,11 @@ import one.empty3.library.StructureMatrix;
 import one.empty3.library.core.nurbs.ParametricSurface;
 
 public class PolygonalSurface extends ParametricSurface {
-    private StructureMatrix<Point3D> controls = new StructureMatrix<Point3D>();
+    private StructureMatrix<Point3D> controls = new StructureMatrix<>(1, Point3D.class);
+
+    public PolygonalSurface() {
+        super();
+    }
 
     public PolygonalSurface(StructureMatrix<Point3D> s) {
         this.controls = s;

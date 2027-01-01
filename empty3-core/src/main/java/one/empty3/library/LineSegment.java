@@ -96,6 +96,10 @@ public class LineSegment extends ParametricCurve implements CurveElem {
         this.extremite.setElem(extremite);
     }
 
+    public void setExtremite(StructureMatrix<Point3D> extremite) {
+        this.extremite = extremite;
+    }
+
     /*__
      * @return the origine
      */
@@ -108,6 +112,10 @@ public class LineSegment extends ParametricCurve implements CurveElem {
      */
     public void setOrigine(Point3D origine) {
         this.origine.setElem(origine);
+    }
+
+    public void setOrigine(StructureMatrix<Point3D> origine) {
+        this.origine = origine;
     }
 
     // intersect3D_RayTriangle(): find the 3D intersection of a ray with a

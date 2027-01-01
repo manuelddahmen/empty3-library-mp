@@ -118,4 +118,10 @@ public class T3D extends Tubulaire4 {
     public void setSurfaceUV(StructureMatrix<HeightMapSurface> surfaceUV) {
         this.surfaceUV = surfaceUV;
     }
+
+    @Override
+    public void declareProperties() {
+        super.declareProperties();
+        getDeclaredDataStructure().put("surfaceUV/surfaceUV", surfaceUV);
+    }
 }

@@ -270,8 +270,12 @@ public class Tubulaire3refined extends ParametricSurface implements Precomputabl
     @Override
     public void declareProperties() {
         super.declareProperties();
-        soulCurve.getElem().declareProperties();
-        diameterFunction.getElem().declareProperties();
+        if (soulCurve.getElem() != null) {
+            soulCurve.getElem().declareProperties();
+        }
+        if (diameterFunction.getElem() != null) {
+            diameterFunction.getElem().declareProperties();
+        }
         getDeclaredDataStructure().put("soulCurve/ame de la courbe", soulCurve);
         getDeclaredDataStructure().put("diameterFunction/ fonction de la longueur du diamètre", diameterFunction);
 
@@ -281,10 +285,16 @@ public class Tubulaire3refined extends ParametricSurface implements Precomputabl
         return soulCurve;
     }
 
+    public void setSoulCurve(StructureMatrix<CourbeParametriquePolynomialeBezier> soulCurve) {
+        this.soulCurve = soulCurve;
+    }
 
     public StructureMatrix<Fct1D_1D> getDiameterFunction() {
         return diameterFunction;
     }
 
+    public void setDiameterFunction(StructureMatrix<Fct1D_1D> diameterFunction) {
+        this.diameterFunction = diameterFunction;
+    }
 
 }

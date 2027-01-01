@@ -284,13 +284,13 @@ public class Human extends RepresentableConteneur {
     public void declareProperties() {
         super.declareProperties();
         StructureMatrix<Representable> structureMatrix = new StructureMatrix<>(0, Representable.class);
-        structureMatrix.setElem(tete.getRepresentable());
+        structureMatrix.setElem(tete != null ? tete.getRepresentable() : null);
         getDeclaredDataStructure().put("tete/Tête", structureMatrix);
         structureMatrix = new StructureMatrix<>(0, Representable.class);
-        structureMatrix.setElem(piedGauche.getRepresentable());
+        structureMatrix.setElem(piedGauche != null ? piedGauche.getRepresentable() : null);
         getDeclaredDataStructure().put("piedGauche/Pied gauche", structureMatrix);
         structureMatrix = new StructureMatrix<>(0, Representable.class);
-        structureMatrix.setElem(piedDroit.getRepresentable());
+        structureMatrix.setElem(piedDroit != null ? piedDroit.getRepresentable() : null);
         getDeclaredDataStructure().put("piedDroit/Pied droit", structureMatrix);
     }
 

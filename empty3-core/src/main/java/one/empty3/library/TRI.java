@@ -88,6 +88,10 @@ public class TRI extends Representable {
         this.sommet.setAll(sommet);
     }
 
+    public void setSommet(StructureMatrix<Point3D> sommet) {
+        this.sommet = sommet;
+    }
+
     public Point3D normale() {
         return sommet.getElem(2).moins(sommet.getElem(0)).prodVect(sommet.getElem(1).moins(sommet.getElem(0)))
                 .norme1();

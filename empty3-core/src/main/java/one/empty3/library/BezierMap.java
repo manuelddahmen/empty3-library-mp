@@ -32,10 +32,14 @@ package one.empty3.library;
 import one.empty3.library.core.nurbs.ParametricSurface;
 
 public class BezierMap extends ParametricSurface {
-    private StructureMatrix<ParametricSurface> surface;
+    private StructureMatrix<ParametricSurface> surface = new StructureMatrix<>(0, ParametricSurface.class);
+
+    public BezierMap() {
+        super();
+        surface.setElem(new Bezier2D());
+    }
 
     public BezierMap(ParametricSurface uvz) {
-        surface = new StructureMatrix<>(0, ParametricSurface.class);
         surface.setElem(uvz);
     }
 
@@ -43,5 +47,19 @@ public class BezierMap extends ParametricSurface {
     public Point3D calculerPoint3D(double u, double v) {
         //return super.calculerPoint3D(u, v);
         return surface.getElem().calculerPoint3D(u, v);
+    }
+
+    public StructureMatrix<ParametricSurface> getSurface() {
+        return surface;
+    }
+
+    public void setSurface(StructureMatrix<ParametricSurface> surface) {
+        this.surface = surface;
+    }
+
+    @Override
+    public void declareProperties() {
+        super.declareProperties();
+        getDeclaredDataStructure().put("surface/surface", surface);
     }
 }

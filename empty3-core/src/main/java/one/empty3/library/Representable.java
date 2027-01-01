@@ -356,10 +356,21 @@ public class Representable implements Serializable, Comparable, XmlRepresentable
      */
     @Override
     public StructureMatrix getDeclaredProperty(String name) {
+        if (name == null) {
+            return null;
+        }
         declareProperties();
-        for (String s : getDeclaredDataStructure().keySet()) {
-            if (s.startsWith(name)) {
-                return getDeclaredDataStructure().get(s);
+        Map<String, StructureMatrix> data = getDeclaredDataStructure();
+        for (Map.Entry<String, StructureMatrix> entry : data.entrySet()) {
+            String key = entry.getKey();
+            String shortName = key.contains("/") ? key.split("/", 2)[0] : key;
+            if (shortName.equals(name) || key.equals(name)) {
+                return entry.getValue();
+            }
+        }
+        for (Map.Entry<String, StructureMatrix> entry : data.entrySet()) {
+            if (entry.getKey().startsWith(name)) {
+                return entry.getValue();
             }
         }
         return null;
@@ -371,10 +382,9 @@ public class Representable implements Serializable, Comparable, XmlRepresentable
      * @return the declared data structure, which is a map with string keys and StructureMatrix values
      */
     public Map<String, StructureMatrix> getDeclaredDataStructure() {
-        if ((!(this instanceof Point3D)) && (declaredDataStructure == null))
-            declaredDataStructure = Collections.synchronizedMap(new HashMap());
-        else declaredDataStructure = defaultHashMapData;
-
+        if (declaredDataStructure == null) {
+            declaredDataStructure = Collections.synchronizedMap(new LinkedHashMap<>());
+        }
         return declaredDataStructure;
     }
 
@@ -413,11 +423,14 @@ public class Representable implements Serializable, Comparable, XmlRepresentable
      * @throws NoSuchMethodException     if the property setter method is not found
      */
     public void setProperty(String propertyName, Object value) throws InvocationTargetException, IllegalAccessException, NoSuchMethodException {
-        Method propertySetter = null;
-
-        propertySetter = this.getClass().getMethod("set" + ("" + propertyName.charAt(0)).toUpperCase() + (propertyName.substring(1)), value == null ? null : value.getClass());
+        Method propertySetter = this.getClass().getMethod(
+                "set" + Character.toUpperCase(propertyName.charAt(0)) + (propertyName.length() > 1 ? propertyName.substring(1) : ""),
+                value == null ? null : value.getClass());
         propertySetter.invoke(this, value);
-        Logger.getAnonymousLogger().log(Level.INFO, "RType : " + this.getClass().getName() + " Property: " + propertyName + " New Value set " + getProperty(propertyName));
+        try {
+            Logger.getAnonymousLogger().log(Level.INFO, "RType : " + this.getClass().getName() + " Property: " + propertyName + " New Value set " + getProperty(propertyName));
+        } catch (NoSuchMethodException | IllegalAccessException | InvocationTargetException ignored) {
+        }
     }
 
     /**
@@ -458,7 +471,7 @@ public class Representable implements Serializable, Comparable, XmlRepresentable
 
     public Map<String, StructureMatrix> declarations() {
         declareProperties();
-        Map<String, StructureMatrix> dec = Collections.synchronizedMap(new HashMap<>());
+        Map<String, StructureMatrix> dec = Collections.synchronizedMap(new LinkedHashMap<>());
         getDeclaredDataStructure().forEach((s, structureMatrix) -> dec.put(s, structureMatrix));
         return dec;
     }
@@ -471,41 +484,54 @@ public class Representable implements Serializable, Comparable, XmlRepresentable
         this.CFAST = CFAST;
     }
 
+    private static String escapeXmlAttr(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.replace("&", "&amp;")
+                .replace("\"", "&quot;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;");
+    }
+
+    private static String escapeCdata(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.replace("]]>", "]]]]><![CDATA[>");
+    }
+
     public void xmlRepresentation(String filesPath, StringBuilder stringBuilder, Double o) {
-        stringBuilder.append("<Double class=\"" + o.getClass() + "\">" + o + "</Double>");
+        stringBuilder.append("<Double class=\"").append(o.getClass()).append("\">").append(o).append("</Double>");
     }
 
     public void xmlRepresentation(String filesPath, StringBuilder stringBuilder, Boolean o) {
-        stringBuilder.append("<Boolean class=\"" + o.getClass() + "\">" + o + "</Boolean>");
+        stringBuilder.append("<Boolean class=\"").append(o.getClass()).append("\">").append(o).append("</Boolean>");
     }
 
     public void xmlRepresentation(String filesPath, StringBuilder stringBuilder, Integer o) {
-        stringBuilder.append("<Integer class=\"" + o.getClass() + "\">" + o + "</Integer>");
+        stringBuilder.append("<Integer class=\"").append(o.getClass()).append("\">").append(o).append("</Integer>");
     }
 
     public void xmlRepresentation(String filesPath, StringBuilder stringBuilder, String o) {
-        stringBuilder.append("<String class=\"" + o.getClass() + "\"> <![CDATA[ " + o + " ]]> </String>");
+        stringBuilder.append("<String class=\"").append(o.getClass()).append("\"><![CDATA[").append(escapeCdata(o)).append("]]></String>");
     }
 
     public void xmlRepresentation(String filesPath, StringBuilder stringBuilder, File o) {
-        stringBuilder.append("<String filename=\"" + o.getName() + "\"class=\"" + o.getClass() + "\"> <![CDATA[ " + o.getName() + " ]]> </String>");
-        try {
-            FileInputStream fileInputStream = new FileInputStream(o);
-            File copy = new File(filesPath + "/" + o.getName());
-            copy.createNewFile();
-            FileOutputStream fileOutputStream = new FileOutputStream(copy);
-            int read = -1;
-            byte[] bytes = new byte[4096];
-            while (read != 0) {
-
-                read = fileInputStream.read(bytes);
-                fileOutputStream.write(bytes, 0, read);
+        stringBuilder.append("<File filename=\"").append(escapeXmlAttr(o.getName())).append("\" class=\"").append(o.getClass()).append("\"><![CDATA[").append(escapeCdata(o.getPath())).append("]]></File>");
+        if (filesPath != null && o.exists() && o.isFile()) {
+            File copy = new File(filesPath, o.getName());
+            try (FileInputStream fileInputStream = new FileInputStream(o);
+                 FileOutputStream fileOutputStream = new FileOutputStream(copy)) {
+                byte[] bytes = new byte[4096];
+                int read;
+                while ((read = fileInputStream.read(bytes)) > 0) {
+                    fileOutputStream.write(bytes, 0, read);
+                }
+            } catch (Exception ex) {
+                SLF4J_LOGGER.warn("Failed to copy file {} to {}", o, filesPath, ex);
             }
-
-        } catch (Exception ex) {
         }
-
-
     }
 
     public void xmlRepresentation(String filesPath, MatrixPropertiesObject parent, StringBuilder stringBuilder, ArrayList o) {
@@ -564,7 +590,11 @@ public class Representable implements Serializable, Comparable, XmlRepresentable
     }
 
     public void xmlRepresentation(String filesPath, String name, StringBuilder stringBuilder, StructureMatrix is) {
-        stringBuilder.append("<StructureMatrix name=\"" + name + "\" dim=\"" + is.getDim() + "\" class=\"" + is.getClass().getName() + "\" typeClass=\"" + is.getClassType().getName() + "\">");
+        String typeClassName = is.getClassType() != null ? is.getClassType().getName() : Object.class.getName();
+        stringBuilder.append("<StructureMatrix name=\"").append(escapeXmlAttr(name))
+                .append("\" dim=\"").append(is.getDim())
+                .append("\" class=\"").append(is.getClass().getName())
+                .append("\" typeClass=\"").append(typeClassName).append("\">");
         switch (is.getDim()) {
             case 0:
                 stringBuilder.append("<Data>");
@@ -576,43 +606,44 @@ public class Representable implements Serializable, Comparable, XmlRepresentable
             case 1:
                 stringBuilder.append("<Data>");
                 int[] i1 = new int[]{0, 0};
-                is.data1d.forEach(new Consumer() {
-                    @Override
-                    public void accept(Object o) {
-                        stringBuilder.append("<Cell l=\"" + i1[0] + "\" c=\"" + i1[1] + "\">");
-                        xmlRepresentation(filesPath, stringBuilder, o);
-                        stringBuilder.append("</Cell>");
-                        i1[1]++;
-
-                    }
-
-                });
+                if (is.data1d != null) {
+                    is.data1d.forEach(new Consumer() {
+                        @Override
+                        public void accept(Object o) {
+                            stringBuilder.append("<Cell l=\"" + i1[0] + "\" c=\"" + i1[1] + "\">");
+                            xmlRepresentation(filesPath, stringBuilder, o);
+                            stringBuilder.append("</Cell>");
+                            i1[1]++;
+                        }
+                    });
+                }
                 stringBuilder.append("</Data>");
                 break;
             case 2:
                 stringBuilder.append("<Data>");
                 int[] i2 = new int[]{0, 0};
-                is.data2d.forEach(new Consumer<List>() {
-                    @Override
-                    public void accept(List ts) {
-                        i2[1] = 0;
-                        ts.forEach(new Consumer() {
-                            @Override
-                            public void accept(Object o) {
-                                stringBuilder.append("<Cell l=\"" + i2[0] + "\" c=\"" + i2[1] + "\">");
-                                xmlRepresentation(filesPath, stringBuilder, o);
-                                i2[1]++;
-                                stringBuilder.append("</Cell>");
+                if (is.data2d != null) {
+                    is.data2d.forEach(new Consumer<List>() {
+                        @Override
+                        public void accept(List ts) {
+                            i2[1] = 0;
+                            if (ts != null) {
+                                ts.forEach(new Consumer() {
+                                    @Override
+                                    public void accept(Object o) {
+                                        stringBuilder.append("<Cell l=\"" + i2[0] + "\" c=\"" + i2[1] + "\">");
+                                        xmlRepresentation(filesPath, stringBuilder, o);
+                                        i2[1]++;
+                                        stringBuilder.append("</Cell>");
+                                    }
+                                });
                             }
-                        });
-
-                        i2[0]++;
-                    }
-                });
+                            i2[0]++;
+                        }
+                    });
+                }
                 stringBuilder.append("</Data>");
                 break;
-
-
         }
         stringBuilder.append("</StructureMatrix>");
     }
@@ -630,24 +661,49 @@ public class Representable implements Serializable, Comparable, XmlRepresentable
     public MatrixPropertiesObject copy() throws CopyRepresentableError, IllegalAccessException, InstantiationException {
         Class<? extends Representable> aClass = this.getClass();
         try {
-            Representable representable = aClass.newInstance();
+            Representable representable = aClass.getDeclaredConstructor().newInstance();
             representable.declareProperties();
             declarations().forEach((s, structureMatrix) -> {
+                if (structureMatrix == null) {
+                    return;
+                }
+                String propName = s.contains("/") ? s.split("/", 2)[0] : s;
                 try {
+                    StructureMatrix<?> copiedSm = structureMatrix.copy();
                     try {
-                        representable.setProperty(s.split("/")[0], structureMatrix.copy());
-                    } catch (CopyRepresentableError | InstantiationException e) {
-                        SLF4J_LOGGER.warn("Failed to copy property {} on {}", s, aClass.getName(), e);
+                        representable.setProperty(propName, copiedSm);
+                    } catch (NoSuchMethodException e) {
+                        StructureMatrix target = representable.getDeclaredProperty(propName);
+                        if (target != null) {
+                            target.copyFrom(copiedSm);
+                        } else {
+                            SLF4J_LOGGER.warn("Failed to set property {} on {}", s, aClass.getName(), e);
+                        }
+                    } catch (InvocationTargetException | IllegalAccessException e) {
+                        SLF4J_LOGGER.warn("Failed to set property {} on {}", s, aClass.getName(), e);
                     }
-                } catch (InvocationTargetException | IllegalAccessException | NoSuchMethodException e) {
-                    SLF4J_LOGGER.warn("Failed to set property {} on {}", s, aClass.getName(), e);
+                } catch (CopyRepresentableError | InstantiationException | IllegalAccessException e) {
+                    SLF4J_LOGGER.warn("Failed to copy property {} on {}", s, aClass.getName(), e);
                 }
             });
+            if (this.texture != null) {
+                try {
+                    MatrixPropertiesObject copiedTex = this.texture.copy();
+                    if (copiedTex instanceof ITexture) {
+                        representable.texture((ITexture) copiedTex);
+                    } else {
+                        representable.texture(this.texture);
+                    }
+                } catch (Exception e) {
+                    representable.texture(this.texture);
+                }
+            } else {
+                representable.texture(null);
+            }
             return representable;
         } catch (Exception ex) {
             SLF4J_LOGGER.warn("Failed to copy Representable {}", aClass.getName(), ex);
         }
-
 
         return null;
     }
@@ -829,6 +885,10 @@ public class Representable implements Serializable, Comparable, XmlRepresentable
 
     public StructureMatrix<Point3D> getVectors() {
         return ensureVectors();
+    }
+
+    public void setVectors(StructureMatrix<Point3D> vectors) {
+        this.vectors = vectors;
     }
 }
 

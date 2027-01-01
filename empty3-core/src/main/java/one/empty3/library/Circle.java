@@ -127,6 +127,10 @@ public class Circle extends ParametricCurve {
         this.radius.setElem(radius);
     }
 
+    public void setRadius(StructureMatrix<Double> radius) {
+        this.radius = radius;
+    }
+
 
     public Point3D getvAxis() {
         return axis.getElem().getVector();
@@ -203,7 +207,7 @@ public class Circle extends ParametricCurve {
         double r = Math.sqrt(sqr_of_r);
 
         Point3D cPoint3D = new Point3D((double) h, (double) k, 0.0);
-        StructureMatrix<Axe> axeSm = new StructureMatrix<>(1, Point3D.class);
+        StructureMatrix<Axe> axeSm = new StructureMatrix<>(0, Axe.class);
         Axe axe = new Axe(cPoint3D.moins(Point3D.Z.mult(-r)), cPoint3D.moins(Point3D.Z.mult(r)));
         axeSm.setElem(axe);
         setAxis(axeSm);

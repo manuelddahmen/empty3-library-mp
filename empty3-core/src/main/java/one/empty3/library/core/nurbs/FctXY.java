@@ -66,6 +66,13 @@ public class FctXY extends Fct1D_1D {
         return formulaX.getElem();
     }
 
+    public void setFormulaX(StructureMatrix<String> formulaX) {
+        this.formulaX = formulaX;
+        if (formulaX != null && formulaX.getElem() != null) {
+            setFormulaX(formulaX.getElem());
+        }
+    }
+
     public double result(double input) {
         treeX.getParametersValues().put("x", input);
         try {

@@ -106,6 +106,11 @@ public class Polygon extends ParametricSurface implements SurfaceElem, ClosedCur
         declareProperties();
     }
 
+    public void setPoints(StructureMatrix<Point3D> points) {
+        this.points = points;
+        declareProperties();
+    }
+
 
     @Override
     public String toString() {

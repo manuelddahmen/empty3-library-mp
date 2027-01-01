@@ -43,7 +43,7 @@ public class Tubulaire5 extends ParametricSurface {
     public double NORM_FCT_INCR = 0.000001;
 
     protected StructureMatrix<ParametricCurve> soulCurve = new StructureMatrix<>(0, ParametricCurve.class);
-    protected StructureMatrix<BezierMap> diameterFunctionZ = new StructureMatrix<>(0, FctXY.class);
+    protected StructureMatrix<BezierMap> diameterFunctionZ = new StructureMatrix<>(0, BezierMap.class);
     protected Point3D lastNorm;
     protected Point3D lastTan = Point3D.Z;
     Point3D[][] vecteurs = new Point3D[3][3];
@@ -205,8 +205,12 @@ public class Tubulaire5 extends ParametricSurface {
     @Override
     public void declareProperties() {
         super.declareProperties();
-        soulCurve.getElem().declareProperties();
-        diameterFunctionZ.getElem().declareProperties();
+        if (soulCurve.getElem() != null) {
+            soulCurve.getElem().declareProperties();
+        }
+        if (diameterFunctionZ.getElem() != null) {
+            diameterFunctionZ.getElem().declareProperties();
+        }
         getDeclaredDataStructure().put("soulCurve/ame de la courbe", soulCurve);
         getDeclaredDataStructure().put("diameterFunctionZ/fonction de la longueur du diamètre", diameterFunctionZ);
 
@@ -216,9 +220,16 @@ public class Tubulaire5 extends ParametricSurface {
         return soulCurve;
     }
 
+    public void setSoulCurve(StructureMatrix<ParametricCurve> soulCurve) {
+        this.soulCurve = soulCurve;
+    }
 
     public StructureMatrix<BezierMap> getDiameterFunctionZ() {
         return diameterFunctionZ;
+    }
+
+    public void setDiameterFunctionZ(StructureMatrix<BezierMap> diameterFunctionZ) {
+        this.diameterFunctionZ = diameterFunctionZ;
     }
 
 

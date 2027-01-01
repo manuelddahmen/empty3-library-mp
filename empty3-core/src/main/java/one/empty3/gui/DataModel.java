@@ -232,7 +232,14 @@ public class DataModel implements PropertyChangeListener {
         try {
             Class<?> aClass = resolveAllowedClass(smClassName, true);
             Element data = getFirstChildElement(structureElement, "Data");
-            int dim = Integer.parseInt(getAttributeValue(structureElement, "dim"));
+            String dimAttr = getAttributeValue(structureElement, "dim");
+            if (data == null || dimAttr == null) {
+                return;
+            }
+            int dim = Integer.parseInt(dimAttr);
+            if (dim < 0) {
+                return;
+            }
             sm.init(dim, aClass);
             List<Element> cellElements = getChildElements(data, "Cell");
             int size = cellElements.size();

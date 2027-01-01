@@ -52,7 +52,6 @@ public class TourRevolution extends ParametricSurface {
 
     public TourRevolution() {
         baseCurveXy.add(0, new CourbeParametriquePolynomialeBezier());
-        baseCurveXy.getElem().getCoefficients().setElem(baseCurveXy.getElem().getCoefficients().getElem(0), 0);
         baseCurveXy.getElem().getCoefficients().setElem(new Point3D(10., 0., 1.), 0);
         baseCurveXy.getElem().getCoefficients().setElem(new Point3D(10., 10., 1.), 1);
         rotationBase.add(0, new Matrix33());
@@ -63,6 +62,7 @@ public class TourRevolution extends ParametricSurface {
 
     @Override
     public void declareProperties() {
+        super.declareProperties();
         getDeclaredDataStructure().put("baseCurveXy/Curve Base XY. X=(radius) Y=(cordoninate)", baseCurveXy);
         getDeclaredDataStructure().put("rotationBase/rotationCuve.position of S=(0, 0)", rotationBase);
         getDeclaredDataStructure().put("positionBase/positionBase.rotation of S=(0, 0)", positionBase);
@@ -70,5 +70,43 @@ public class TourRevolution extends ParametricSurface {
         getDeclaredDataStructure().put("scaleYheight/Factor for Y=(cordinate)", scaleYheight);
     }
 
+    public StructureMatrix<CourbeParametriquePolynomialeBezier> getBaseCurveXy() {
+        return baseCurveXy;
+    }
 
+    public void setBaseCurveXy(StructureMatrix<CourbeParametriquePolynomialeBezier> baseCurveXy) {
+        this.baseCurveXy = baseCurveXy;
+    }
+
+    public StructureMatrix<Matrix33> getRotationBase() {
+        return rotationBase;
+    }
+
+    public void setRotationBase(StructureMatrix<Matrix33> rotationBase) {
+        this.rotationBase = rotationBase;
+    }
+
+    public StructureMatrix<Point3D> getPositionBase() {
+        return positionBase;
+    }
+
+    public void setPositionBase(StructureMatrix<Point3D> positionBase) {
+        this.positionBase = positionBase;
+    }
+
+    public StructureMatrix<Double> getScaleYheight() {
+        return scaleYheight;
+    }
+
+    public void setScaleYheight(StructureMatrix<Double> scaleYheight) {
+        this.scaleYheight = scaleYheight;
+    }
+
+    public StructureMatrix<Double> getScaleXradius() {
+        return scaleXradius;
+    }
+
+    public void setScaleXradius(StructureMatrix<Double> scaleXradius) {
+        this.scaleXradius = scaleXradius;
+    }
 }

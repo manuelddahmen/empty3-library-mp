@@ -38,6 +38,10 @@ public class Camera2Quad extends Camera {
     protected final StructureMatrix<Polygon> far = new StructureMatrix(0, Polygon.class);
     protected ZBuffer z;
 
+    public Camera2Quad() {
+        super();
+    }
+
     /***
      * near(pa1,nb1,pc1,pd1)- far(pa2,pb2,pc2,pd2)
      * @param z
@@ -74,6 +78,22 @@ public class Camera2Quad extends Camera {
         setLookat(far.getElem().getIsocentre());
 
 
+    }
+
+    public StructureMatrix<Polygon> getNear() {
+        return near;
+    }
+
+    public void setNear(StructureMatrix<Polygon> near) {
+        this.near.copyFrom(near);
+    }
+
+    public StructureMatrix<Polygon> getFar() {
+        return far;
+    }
+
+    public void setFar(StructureMatrix<Polygon> far) {
+        this.far.copyFrom(far);
     }
 
     @Override

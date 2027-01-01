@@ -138,9 +138,16 @@ public class RepresentableConteneur extends Representable implements IMovable, I
     }
 
     @Override
+    public StructureMatrix getDeclaredProperty(String name) {
+        if ("listRepresentable".equals(name)) {
+            return super.getDeclaredProperty("re");
+        }
+        return super.getDeclaredProperty(name);
+    }
+
+    @Override
     public void declareProperties() {
         super.declareProperties();
-        getDeclaredDataStructure().put("listRepresentable/representables list", re);
         getDeclaredDataStructure().put("re/representables list", re);
     }
 

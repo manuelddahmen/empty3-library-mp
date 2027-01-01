@@ -35,9 +35,43 @@ import one.empty3.library.*;
 * Todo pointscurve, tangent (c1)
 */
 public class PolyCurve extends ParametricCurve {
-    private StructureMatrix<ParametricCurve> curves;
-    private StructureMatrix<Double> us;
-    private StructureMatrix<Double> vs;
+    private StructureMatrix<ParametricCurve> curves = new StructureMatrix<>(1, ParametricCurve.class);
+    private StructureMatrix<Double> us = new StructureMatrix<>(1, Double.class);
+    private StructureMatrix<Double> vs = new StructureMatrix<>(1, Double.class);
+
     public PolyCurve() {
+        super();
+    }
+
+    public StructureMatrix<ParametricCurve> getCurves() {
+        return curves;
+    }
+
+    public void setCurves(StructureMatrix<ParametricCurve> curves) {
+        this.curves = curves;
+    }
+
+    public StructureMatrix<Double> getUs() {
+        return us;
+    }
+
+    public void setUs(StructureMatrix<Double> us) {
+        this.us = us;
+    }
+
+    public StructureMatrix<Double> getVs() {
+        return vs;
+    }
+
+    public void setVs(StructureMatrix<Double> vs) {
+        this.vs = vs;
+    }
+
+    @Override
+    public void declareProperties() {
+        super.declareProperties();
+        getDeclaredDataStructure().put("curves/curves", curves);
+        getDeclaredDataStructure().put("us/us", us);
+        getDeclaredDataStructure().put("vs/vs", vs);
     }
 }

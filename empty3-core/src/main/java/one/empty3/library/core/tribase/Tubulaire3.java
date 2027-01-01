@@ -202,8 +202,12 @@ public class Tubulaire3 extends ParametricSurface {
     @Override
     public void declareProperties() {
         super.declareProperties();
-        soulCurve.getElem().declareProperties();
-        diameterFunction.getElem().declareProperties();
+        if (soulCurve.getElem() != null) {
+            soulCurve.getElem().declareProperties();
+        }
+        if (diameterFunction.getElem() != null) {
+            diameterFunction.getElem().declareProperties();
+        }
         getDeclaredDataStructure().put("soulCurve/ame de la courbe", soulCurve);
         getDeclaredDataStructure().put("diameterFunction/fonction de la longueur du diamètre", diameterFunction);
 
@@ -213,9 +217,16 @@ public class Tubulaire3 extends ParametricSurface {
         return soulCurve;
     }
 
+    public void setSoulCurve(StructureMatrix<CourbeParametriquePolynomiale> soulCurve) {
+        this.soulCurve = soulCurve;
+    }
 
     public StructureMatrix<FctXY> getDiameterFunction() {
         return diameterFunction;
+    }
+
+    public void setDiameterFunction(StructureMatrix<FctXY> diameterFunction) {
+        this.diameterFunction = diameterFunction;
     }
 
 

@@ -37,15 +37,11 @@ import one.empty3.library.core.nurbs.ParametricCurve;
  * Created by manue on 23-07-19.
  */
 public class Point3DC extends ParametricCurve {
-    private StructureMatrix<Point3D> o;
+    private StructureMatrix<Point3D> o = new StructureMatrix<>(0, Point3D.class);
 
-    public Point3DC()
-
-
-    {
+    public Point3DC() {
         super();
         this.o.setElem(new Point3D(Point3D.O0));
-        getDeclaredDataStructure().put("o/Point::Curve", o);
     }
 
     public Point3DC(Point3D o0) {
@@ -57,5 +53,19 @@ public class Point3DC extends ParametricCurve {
     @Override
     public Point3D calculerPoint3D(double t) {
         return o.getElem();
+    }
+
+    @Override
+    public void declareProperties() {
+        super.declareProperties();
+        getDeclaredDataStructure().put("o/Point::Curve", o);
+    }
+
+    public StructureMatrix<Point3D> getO() {
+        return o;
+    }
+
+    public void setO(StructureMatrix<Point3D> o) {
+        this.o = o;
     }
 }

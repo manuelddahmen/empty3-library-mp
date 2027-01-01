@@ -39,19 +39,21 @@ public class Camera extends CameraBox {
     protected StructureMatrix<Point3D> lookat = new StructureMatrix<>(0, Point3D.class);
 
     protected StructureMatrix<Double> scale = new StructureMatrix<>(0, Double.class);
-    protected StructureMatrix<Boolean> imposerMatrice = new StructureMatrix<>(0, Point3D.class);
+    protected StructureMatrix<Boolean> imposerMatrice = new StructureMatrix<>(0, Boolean.class);
     protected StructureMatrix<Matrix33> matrice = new StructureMatrix<>(0, Matrix33.class);
     protected final StructureMatrix<Point3D> verticale = new StructureMatrix<>(0, Point3D.class);
 
     {
-
         matrice.setElem(Matrix33.I);
+        scale.setElem(1.0);
+        imposerMatrice.setElem(false);
     }
 
     private Barycentre position;
 
     public Camera(boolean pass) {
         imposerMatrice.setElem(false);
+        scale.setElem(1.0);
     }
 
     public Camera() {
@@ -129,14 +131,19 @@ public class Camera extends CameraBox {
     }
 
     public void calculerMatrice(Point3D vertical) {
-        if (!imposerMatrice.getElem()) {
+        if (!Boolean.TRUE.equals(imposerMatrice.getElem())) {
+            Point3D lookatPt = getLookat();
+            Point3D eyePt = getEye();
+            if (lookatPt == null || eyePt == null) {
+                return;
+            }
             if (vertical == null) {
-                verticale.setElem(calculerVerticaleParDefaut(getLookat().moins(eye.getElem())));
+                verticale.setElem(calculerVerticaleParDefaut(lookatPt.moins(eyePt)));
             } else {
                 verticale.setElem(vertical);
             }
 
-            Point3D z = getLookat().moins(getEye()).norme1();
+            Point3D z = lookatPt.moins(eyePt).norme1();
             Point3D x = z.prodVect(verticale.getElem()).norme1();
             Point3D y = z.prodVect(x);
 
@@ -178,12 +185,32 @@ public class Camera extends CameraBox {
         this.eye.setElem(eye);
     }
 
+    public void setEye(StructureMatrix<Point3D> eye) {
+        this.eye = eye;
+    }
+
     public Point3D getLookat() {
         return lookat.getElem();
     }
 
     public void setLookat(Point3D lookat) {
         this.lookat.setElem(lookat);
+    }
+
+    public void setLookat(StructureMatrix<Point3D> lookat) {
+        this.lookat = lookat;
+    }
+
+    public StructureMatrix<Boolean> getImposerMatrice() {
+        return imposerMatrice;
+    }
+
+    public void setImposerMatrice(StructureMatrix<Boolean> imposerMatrice) {
+        this.imposerMatrice = imposerMatrice;
+    }
+
+    public void setVerticale(StructureMatrix<Point3D> verticale) {
+        this.verticale.copyFrom(verticale);
     }
 
     public void imposerMatrice(boolean im) {
@@ -214,18 +241,22 @@ public class Camera extends CameraBox {
         this.matrice.setElem(matrice);
     }
 
+    public void setMatrice(StructureMatrix<Matrix33> matrice) {
+        this.matrice = matrice;
+    }
+
     {
     }
 
     @Override
     public void declareProperties() {
         super.declareProperties();
+        getDeclaredDataStructure().put("imposerMatrice/imposerMatrice", imposerMatrice);
         getDeclaredDataStructure().put("eye/eye", eye);
         getDeclaredDataStructure().put("lookat/lookAt", lookat);
         getDeclaredDataStructure().put("matrice/matrice", matrice);
         getDeclaredDataStructure().put("verticale/verticale", verticale);
-        calculerMatrice(verticale.getElem());
-
+        getDeclaredDataStructure().put("scale/scale", scale);
     }
 
     public Point coordinatesPointScreenPerspective(Point3D x3d, int la, int ha) {

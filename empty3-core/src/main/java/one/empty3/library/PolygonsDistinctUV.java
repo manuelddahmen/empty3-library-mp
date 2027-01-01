@@ -35,7 +35,7 @@ import one.empty3.libs.Image;
 import one.empty3.libs.*;
 
 public class PolygonsDistinctUV extends Polygons {
-    private StructureMatrix<Point3D> uvMap;
+    private StructureMatrix<Point3D> uvMap = new StructureMatrix<>(2, Point3D.class);
     private ITexture texture2;
 
     public PolygonsDistinctUV() {
@@ -119,6 +119,12 @@ public class PolygonsDistinctUV extends Polygons {
 
     public void setUvMap(StructureMatrix<Point3D> uvMap) {
         this.uvMap = uvMap;
+    }
+
+    @Override
+    public void declareProperties() {
+        super.declareProperties();
+        getDeclaredDataStructure().put("uvMap/uvMap", uvMap);
     }
 
     @Override

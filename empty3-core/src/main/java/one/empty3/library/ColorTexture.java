@@ -75,7 +75,7 @@ public class ColorTexture extends ITexture {
 
     @Override
     public MatrixPropertiesObject copy() throws CopyRepresentableError, IllegalAccessException, InstantiationException {
-        return null;
+        return new ColorTexture(color.getElem() != null ? color.getElem() : 0);
     }
 
     /*__

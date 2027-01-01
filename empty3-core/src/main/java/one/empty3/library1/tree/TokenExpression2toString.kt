@@ -37,7 +37,7 @@ class TokenExpression2toString {
      * Converts string to tokenized string representation
      */
     public fun toString(s: String): String {
-        val sb: StringBuilder = StringBuilder(s)
+        val sb: StringBuilder = StringBuilder()
         val stringAnalyzerJava2: StringAnalyzerJava2 = StringAnalyzerJava2()
         var result = true
         var pos = 0
@@ -46,7 +46,8 @@ class TokenExpression2toString {
             var tokenExpression2: StringAnalyzerJava2.TokenExpression2 = stringAnalyzerJava2.TokenExpression2()
             var premier = true
             // Parses tokens; appends to string builder
-            while (pos < s.length - 1 && result) {
+            while (pos < s.length && result) {
+                val prevPos = pos
                 if (!premier)
                     sb.append(" ")
                 tokenExpression2 = stringAnalyzerJava2.TokenExpression2()
@@ -54,14 +55,20 @@ class TokenExpression2toString {
                 result = tokenExpression2.isSuccessful
 
                 // Extracts token string; replaces semicolons with newline
-                val tokenString = if (tokenExpression2.toString().length > 0) {
-                    val temp = tokenExpression2.toString().substring(1)
-                    if (temp.length >= 1 && temp.contains(';')) {
+                val tokenStr = tokenExpression2.toString()
+                val tokenString = if (tokenStr.isNotEmpty()) {
+                    val temp = if (tokenStr.startsWith(".")) tokenStr.substring(1) else tokenStr
+                    if (temp.contains(';')) {
                         temp.replace(";", ";\n")
                     } else temp
                 } else ""
                 premier = false
-                sb.append(tokenString).append(" ")
+                if (tokenString.isNotEmpty()) {
+                    sb.append(tokenString)
+                }
+                if (pos <= prevPos) {
+                    break
+                }
             }
             if (tokenExpression2.hasNextToken()) {
                 hasNextToken = true
@@ -70,7 +77,7 @@ class TokenExpression2toString {
                 break
             }
         }
-        return sb.toString()
+        return sb.toString().trim()
     }
 
     fun toString(tokenExpression2: StringAnalyzerJava2.TokenExpression2): String {

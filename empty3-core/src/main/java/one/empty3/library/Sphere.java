@@ -101,6 +101,10 @@ public class Sphere extends ParametricSurface {
         this.circle.setElem(circle);
     }
 
+    public void setCircle(StructureMatrix<Circle> circle) {
+        this.circle = circle;
+    }
+
     @Override
     public void declareProperties() {
         super.declareProperties();

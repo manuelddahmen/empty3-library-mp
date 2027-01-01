@@ -70,10 +70,58 @@ public class Mesh extends ParametricSurface {
         super.declareProperties();
         getDeclaredDataStructure().put("meshType/Mesh type", meshType);
         getDeclaredDataStructure().put("baseSphere/Base of type 'Sphere'", baseSphere);
-        getDeclaredDataStructure().put("baseSphere/Base of type 'Cube'", baseCube);
-        getDeclaredDataStructure().put("baseSphere/Base of type 'Ellipse'", baseEllipse);
-        getDeclaredDataStructure().put("baseSphere/Base of type 'Bezier Surface'", baseBezier);
-        getDeclaredDataStructure().put("add Points At Location", pAdd);
+        getDeclaredDataStructure().put("baseCube/Base of type 'Cube'", baseCube);
+        getDeclaredDataStructure().put("baseEllipse/Base of type 'Ellipse'", baseEllipse);
+        getDeclaredDataStructure().put("baseBezier/Base of type 'Bezier Surface'", baseBezier);
+        getDeclaredDataStructure().put("pAdd/Add Points At Location", pAdd);
         // Suggérer des points intermédiares -> confirmer ou proposer autre constellation
+    }
+
+    public StructureMatrix<Integer> getMeshType() {
+        return meshType;
+    }
+
+    public void setMeshType(StructureMatrix<Integer> meshType) {
+        this.meshType = meshType;
+    }
+
+    public StructureMatrix<Sphere> getBaseSphere() {
+        return baseSphere;
+    }
+
+    public void setBaseSphere(StructureMatrix<Sphere> baseSphere) {
+        this.baseSphere = baseSphere;
+    }
+
+    public StructureMatrix<Cube> getBaseCube() {
+        return baseCube;
+    }
+
+    public void setBaseCube(StructureMatrix<Cube> baseCube) {
+        this.baseCube = baseCube;
+    }
+
+    public StructureMatrix<TRIEllipsoide> getBaseEllipse() {
+        return baseEllipse;
+    }
+
+    public void setBaseEllipse(StructureMatrix<TRIEllipsoide> baseEllipse) {
+        this.baseEllipse = baseEllipse;
+    }
+
+    public StructureMatrix<SurfaceParametriquePolynomialeBezier> getBaseBezier() {
+        return baseBezier;
+    }
+
+    public void setBaseBezier(StructureMatrix<SurfaceParametriquePolynomialeBezier> baseBezier) {
+        this.baseBezier = baseBezier;
+    }
+
+    public StructureMatrix<Point3D> getPAdd() {
+        return pAdd;
+    }
+
+    public void setPAdd(StructureMatrix<Point3D> pAdd) {
+        this.pAdd = pAdd;
     }
 }
